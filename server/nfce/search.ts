@@ -48,6 +48,7 @@ export async function searchPrecos(
       descricao,
       valor_unitario,
       data,
+      estabelecimento_id,
       estabelecimento:estabelecimento_id (
         razao_social,
         municipio
@@ -65,17 +66,19 @@ export async function searchPrecos(
     return []
   }
 
-  // ── Group by (descricao, estabelecimento.razao_social) ────────────────────
+  // ── Group by (descricao, estabelecimento_id) ──────────────────────────────
 
-  // Map key: `${descricao}||${razaoSocial}` — the pipe-pipe separator is
-  // unlikely to appear in either field and keeps grouping deterministic.
+  // Map key: `${descricao}||${estabelecimentoId}` — groups by physical store
+  // identity, not by name, so two franchise units with identical razao_social
+  // remain separate groups (as they should be in a price-comparison app).
   const groups = new Map<string, PrecoResultado>()
 
   for (const row of data) {
     const est = row.estabelecimento as { razao_social: string; municipio: string } | null
     const razaoSocial = est?.razao_social ?? ''
     const municipio = est?.municipio ?? ''
-    const key = `${row.descricao}||${razaoSocial}`
+    const estabelecimentoId = (row.estabelecimento_id as string) ?? ''
+    const key = `${row.descricao}||${estabelecimentoId}`
 
     let group = groups.get(key)
     if (!group) {

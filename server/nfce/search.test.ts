@@ -143,4 +143,50 @@ describe('searchPrecos (integration)', () => {
     const spaces = await searchPrecos(client, '   ')
     expect(spaces).toEqual([])
   })
+
+  it('groups by establishment identity, not name: two stores sharing the same razao_social yield TWO separate groups', async () => {
+    // Build a second NfceData that has a different CNPJ (= distinct establishment)
+    // but the same razao_social and the same product descricao.
+    // Different municipio lets us verify each group retains its own city.
+    const notaStore1: NfceData = {
+      ...fixtureData,
+      chaveAcesso: '35261003843785000233652020000916541001718321',
+      estabelecimento: {
+        ...fixtureData.estabelecimento,
+        cnpj: '99887766000100', // completely different CNPJ → second physical store
+        municipio: 'CIDADE_LOJA_1',
+      },
+    }
+    const notaStore2: NfceData = {
+      ...fixtureData,
+      chaveAcesso: '35261003843785000233652020000916541001718322',
+      estabelecimento: {
+        ...fixtureData.estabelecimento,
+        cnpj: '11223344000100', // yet another CNPJ → third physical store (same razao_social)
+        municipio: 'CIDADE_LOJA_2',
+      },
+    }
+
+    await saveNota(client, notaStore1)
+    await saveNota(client, notaStore2)
+
+    const term = fixtureData.itens[0].descricao.slice(0, 5) // short prefix guaranteed to match
+    const results = await searchPrecos(client, term)
+
+    // Filter to only the groups from our two fake stores (they share razao_social but have
+    // distinct municipio values injected above).
+    const loja1Groups = results.filter((r) => r.municipio === 'CIDADE_LOJA_1')
+    const loja2Groups = results.filter((r) => r.municipio === 'CIDADE_LOJA_2')
+
+    // Each store must appear as its OWN separate group — not merged into one.
+    expect(loja1Groups.length).toBeGreaterThan(0)
+    expect(loja2Groups.length).toBeGreaterThan(0)
+
+    // The two stores must NOT be the same group object (municipios differ).
+    expect(loja1Groups[0].municipio).toBe('CIDADE_LOJA_1')
+    expect(loja2Groups[0].municipio).toBe('CIDADE_LOJA_2')
+
+    // They share the same razao_social — confirming this is about identity, not name.
+    expect(loja1Groups[0].estabelecimentoRazaoSocial).toBe(loja2Groups[0].estabelecimentoRazaoSocial)
+  })
 })
