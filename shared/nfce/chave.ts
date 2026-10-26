@@ -2,7 +2,8 @@ const SP_HOSTS = new Set(['nfce.fazenda.sp.gov.br', 'www.nfce.fazenda.sp.gov.br'
 
 /**
  * Extracts the `p` query-string parameter from an NFC-e SP consult URL.
- * Returns null if the URL is invalid, from a foreign host, or lacks the `p` param.
+ * Returns null if the URL is invalid, from a foreign host, has a wrong path,
+ * or lacks the `p` param.
  */
 export function extractQrParam(url: string): string | null {
   let parsed: URL
@@ -13,6 +14,10 @@ export function extractQrParam(url: string): string | null {
   }
 
   if (!SP_HOSTS.has(parsed.hostname)) {
+    return null
+  }
+
+  if (!parsed.pathname.includes('NFCeConsultaPublica')) {
     return null
   }
 

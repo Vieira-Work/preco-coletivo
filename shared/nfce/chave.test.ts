@@ -26,6 +26,12 @@ describe('extractQrParam', () => {
     ).toBeNull()
   })
 
+  it('returns null when host matches but path is wrong', () => {
+    expect(
+      extractQrParam('https://nfce.fazenda.sp.gov.br/totally-other-path?p=' + REAL_P),
+    ).toBeNull()
+  })
+
   it('handles a percent-encoded URL and decodes the p value', () => {
     const encoded = REAL_URL.replace(/\|/g, '%7C')
     expect(extractQrParam(encoded)).toBe(REAL_P)
@@ -42,7 +48,7 @@ describe('parseChaveFromQrParam', () => {
   })
 
   it('throws when field 0 is not 44 digits', () => {
-    expect(() => parseChaveFromQrParam('1234|2|1|1|hash')).toThrow(Error)
+    expect(() => parseChaveFromQrParam('1234|2|1|1|hash')).toThrow(/44/)
   })
 })
 
