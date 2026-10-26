@@ -1,0 +1,135 @@
+/**
+ * POST /api/notas
+ *
+ * Body: { qrUrl: string }
+ * Response: { status: 'criada' | 'ja_existe' | 'rejeitada'; motivo?: string }
+ *
+ * Checks (cheapest-first):
+ *   1. extractQrParam     — validates URL format / SP hostname / path
+ *   2. parseChaveFromQrParam — extracts and validates the 44-digit chave
+ *   3. isSaoPaulo         — rejects non-SP notes BEFORE any network call
+ *   4. notaExists         — short-circuits to 'ja_existe' (1 DB read, no write)
+ *   5. fetchNfceHtml      — scrapes Sefaz page
+ *   6. parseNfcePage      — parses HTML
+ *   7. saveNota           — writes to DB
+ *
+ * The service-role Supabase client is constructed server-side from runtime env.
+ * It is never sent to the browser.
+ */
+
+import { defineEventHandler, readBody, createError } from 'h3'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { extractQrParam, parseChaveFromQrParam, isSaoPaulo } from '../../shared/nfce/chave.js'
+import { parseNfcePage } from '../nfce/parse.js'
+import { notaExists, saveNota, fetchNfceHtml } from '../nfce/repository.js'
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+export interface PostNotaResponse {
+  status: 'criada' | 'ja_existe' | 'rejeitada'
+  motivo?: string
+}
+
+// ── Core logic (exported for unit-testing without h3 context) ─────────────────
+
+/**
+ * Processes a scanned QR URL and persists the NFC-e if valid and new.
+ * Accepts an injected Supabase client so tests can supply a real local client
+ * without needing the Nuxt runtime.
+ */
+export async function handlePostNota(
+  body: { qrUrl: unknown },
+  client: SupabaseClient,
+): Promise<PostNotaResponse> {
+  const { qrUrl } = body
+
+  // ── 1. Validate URL shape & extract the p param ───────────────────────────
+  if (typeof qrUrl !== 'string' || !qrUrl) {
+    return { status: 'rejeitada', motivo: 'URL inválida ou ausente.' }
+  }
+
+  const p = extractQrParam(qrUrl)
+  if (!p) {
+    return {
+      status: 'rejeitada',
+      motivo: 'URL não reconhecida como QR code NFC-e de São Paulo.',
+    }
+  }
+
+  // ── 2. Extract the 44-digit chave ─────────────────────────────────────────
+  let chave: string
+  try {
+    chave = parseChaveFromQrParam(p)
+  } catch {
+    return {
+      status: 'rejeitada',
+      motivo: 'Chave de acesso inválida no QR code.',
+    }
+  }
+
+  // ── 3. Reject non-SP notes (cheapest network guard) ───────────────────────
+  if (!isSaoPaulo(chave)) {
+    return {
+      status: 'rejeitada',
+      motivo:
+        'Esta nota não pertence ao estado de São Paulo e não pode ser registrada.',
+    }
+  }
+
+  // ── 4. Short-circuit if already in DB (1 read, no write, no network) ──────
+  if (await notaExists(client, chave)) {
+    return { status: 'ja_existe' }
+  }
+
+  // ── 5. Fetch the Sefaz page ───────────────────────────────────────────────
+  let html: string
+  try {
+    html = await fetchNfceHtml(qrUrl)
+  } catch {
+    return {
+      status: 'rejeitada',
+      motivo: 'Serviço da Sefaz indisponível. Tente novamente mais tarde.',
+    }
+  }
+
+  // ── 6. Parse the HTML ─────────────────────────────────────────────────────
+  let data
+  try {
+    data = parseNfcePage(html)
+  } catch {
+    return {
+      status: 'rejeitada',
+      motivo: 'Não foi possível interpretar a nota fiscal retornada pela Sefaz.',
+    }
+  }
+
+  // ── 7. Persist ────────────────────────────────────────────────────────────
+  await saveNota(client, data)
+
+  return { status: 'criada' }
+}
+
+// ── h3 event handler (Nuxt server route) ─────────────────────────────────────
+
+export default defineEventHandler(async (event) => {
+  const body = await readBody<{ qrUrl: unknown }>(event)
+
+  // Build the service-role client from runtime env (server-side only).
+  // In Nuxt the canonical way is serverSupabaseServiceRole(event) but that
+  // requires #imports. Reading from process.env works both in Nuxt and in tests.
+  const url = process.env.SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_KEY
+
+  if (!url || !key) {
+    throw createError({
+      statusCode: 500,
+      message: 'Missing SUPABASE_URL or SUPABASE_SERVICE_KEY env vars.',
+    })
+  }
+
+  const client = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+
+  return handlePostNota(body, client)
+})
