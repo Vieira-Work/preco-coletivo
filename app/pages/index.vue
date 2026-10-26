@@ -1,261 +1,71 @@
 <template>
-  <main class="page">
-    <h1>Preço Coletivo</h1>
-    <p class="subtitle">
-      Escaneie o QR code de uma NFC-e para contribuir com o banco de preços.
-    </p>
-
-    <!-- Camera scanner section -->
-    <section class="scanner-section">
-      <button
-        v-if="!scanner.isScanning.value"
-        class="btn btn-primary"
-        @click="startScanner"
-      >
-        Escanear nota
-      </button>
-
-      <button
-        v-else
-        class="btn btn-secondary"
-        @click="stopScanner"
-      >
-        Parar câmera
-      </button>
-
-      <!-- Camera viewport — hidden when not scanning -->
-      <div v-show="scanner.isScanning.value" class="video-wrapper">
-        <video ref="videoEl" class="video-preview" />
+  <main class="wrap">
+    <section class="hero" aria-labelledby="home-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Pequenas ações. Preços mais claros.</p>
+        <h1 id="home-title">Sua nota vale<br>mais do que<br><em>você imagina.</em></h1>
+        <p class="hero-description">Compartilhe os preços da sua compra e ajude a construir uma fonte de informação para todo mundo.</p>
+        <div class="hero-actions"><a href="#contribuir" class="button button-primary" @click="focusContribution">Escanear nota <span aria-hidden="true">↗</span></a><NuxtLink to="/buscar" class="button button-secondary">Consultar preços</NuxtLink></div>
+        <p class="privacy-note">Sem cadastro. Seu CPF não é armazenado.</p>
       </div>
-
-      <p v-if="scanner.cameraError.value" class="msg msg-error" role="alert">
-        {{ scanner.cameraError.value }}
-      </p>
-    </section>
-
-    <!-- Text-paste fallback -->
-    <section class="paste-section">
-      <label for="qrInput" class="paste-label">
-        Ou cole a URL do QR code aqui:
-      </label>
-      <div class="paste-row">
-        <input
-          id="qrInput"
-          v-model="pasteUrl"
-          type="url"
-          placeholder="https://www.nfce.fazenda.sp.gov.br/..."
-          class="paste-input"
-          :disabled="loading"
-          @keydown.enter="submitUrl(pasteUrl)"
-        />
-        <button
-          class="btn btn-primary"
-          :disabled="!pasteUrl.trim() || loading"
-          @click="submitUrl(pasteUrl)"
-        >
-          Enviar
-        </button>
+      <div class="receipt-scene" role="img" aria-label="Ilustração de um cupom fiscal. Cada nota conta para construir o histórico coletivo de preços.">
+        <span class="scene-label">DA SUA COMPRA PARA O COLETIVO</span><div class="scene-orbit"></div>
+        <div class="receipt" aria-hidden="true"><div class="receipt-title">preço<br>coletivo</div><div class="receipt-caption">PEQUENAS CONTRIBUIÇÕES</div><div class="receipt-lines"><div v-for="n in 4" :key="n" class="receipt-line"></div></div><div class="receipt-total"><span>O QUE A GENTE SOMA</span><strong>+</strong></div><div class="receipt-barcode"></div><div class="receipt-bottom">Mais informação. Para todos.</div></div>
+        <div class="scene-tag" aria-hidden="true">Cada<br>nota conta.<small>Inclusive a sua.</small></div>
       </div>
     </section>
-
-    <!-- Result message -->
-    <div
-      v-if="resultMessage"
-      class="msg"
-      :class="resultClass"
-      role="status"
-    >
-      {{ resultMessage }}
-    </div>
-
-    <p v-if="loading" class="msg msg-info">Processando…</p>
-
-    <!-- Link to search page (Task 8) -->
-    <nav class="nav-link">
-      <NuxtLink to="/buscar">Consultar preços →</NuxtLink>
-    </nav>
+    <section class="how" aria-labelledby="how-title"><h2 id="how-title">Bom para você.<br>Melhor com todos.</h2><div class="step"><span class="step-number">01</span><h3>Escaneie sua nota</h3><p>Use o QR code da nota fiscal de uma compra em São Paulo.</p></div><div class="step"><span class="step-number">02</span><h3>Compartilhe os preços</h3><p>Os produtos e valores entram na base. Seu CPF fica de fora.</p></div><div class="step"><span class="step-number">03</span><h3>Consulte quando precisar</h3><p>Encontre registros de preços e acompanhe o histórico de cada loja.</p></div></section>
+    <section id="contribuir" class="contribute" aria-labelledby="contribution-title">
+      <div><h2 id="contribution-title">Uma nota sua.<br>Uma ajuda para todos.</h2><p>Tem uma nota fiscal por aí? Aponte a câmera para o QR code e deixe o resto com a gente.</p><span class="availability">Disponível para NFC-e de São Paulo</span></div>
+      <div class="scanner-panel">
+        <div v-show="scanner.isScanning.value" class="video-wrapper"><video ref="videoEl" playsinline muted aria-label="Câmera para leitura do QR code da nota" /></div>
+        <button ref="scanButton" class="button button-primary" :disabled="loading || startingCamera" @click="scanner.isScanning.value ? stopScanner() : startScanner()">{{ startingCamera ? 'Abrindo câmera…' : scanner.isScanning.value ? 'Parar câmera' : 'Abrir câmera e escanear' }} <span aria-hidden="true">{{ scanner.isScanning.value ? '×' : '↗' }}</span></button>
+        <p class="scanner-instruction">{{ scanner.isScanning.value ? 'Posicione o QR code da nota dentro da câmera.' : 'Permita o acesso à câmera quando o navegador pedir.' }}</p>
+        <p v-if="scanner.cameraError.value" class="msg msg-error" role="alert">{{ scanner.cameraError.value }}</p>
+        <div class="alternative">ou envie pelo link</div>
+        <form @submit.prevent="submitUrl(pasteUrl)"><label for="qrInput">Cole o link do QR code da nota</label><div class="input-row"><input id="qrInput" v-model="pasteUrl" type="url" required placeholder="https://www.nfce.fazenda.sp.gov.br/…" :disabled="loading"><button class="button button-secondary" :disabled="!pasteUrl.trim() || loading">Enviar <span aria-hidden="true">→</span></button></div></form>
+        <div v-if="loading" class="msg msg-info loading-indicator" role="status"><span class="spinner" aria-hidden="true"></span>Estamos lendo sua nota. Aguarde um instante.</div>
+        <div v-if="resultMessage" class="msg" :class="resultClass" :role="resultClass === 'msg-error' ? 'alert' : 'status'">{{ resultMessage }}</div>
+      </div>
+    </section>
   </main>
 </template>
-
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
+import { ref, onUnmounted, nextTick } from 'vue'
 import { useQrScanner } from '~/composables/useQrScanner'
-import { statusToMessage } from '../../shared/notas/statusMessage'
-import type { NotaApiResponse } from '../../shared/notas/statusMessage'
-
+import { statusToMessage } from '#shared/notas/statusMessage'
+import type { NotaApiResponse } from '#shared/notas/statusMessage'
 const scanner = useQrScanner()
-
 const videoEl = ref<HTMLVideoElement | null>(null)
+const scanButton = ref<HTMLButtonElement | null>(null)
 const pasteUrl = ref('')
 const loading = ref(false)
+const startingCamera = ref(false)
 const resultMessage = ref('')
 const resultClass = ref('')
-
+function focusContribution() { nextTick(() => scanButton.value?.focus({ preventScroll: true })) }
 async function submitUrl(url: string) {
   const trimmed = url.trim()
   if (!trimmed || loading.value) return
-
   resultMessage.value = ''
   loading.value = true
-
+  stopScanner()
   try {
-    const res = await $fetch<NotaApiResponse>('/api/notas', {
-      method: 'POST',
-      body: { qrUrl: trimmed },
-    })
-
+    const res = await $fetch<NotaApiResponse>('/api/notas', { method: 'POST', body: { qrUrl: trimmed } })
     resultMessage.value = statusToMessage(res)
-    resultClass.value =
-      res.status === 'criada'
-        ? 'msg-success'
-        : res.status === 'ja_existe'
-          ? 'msg-info'
-          : 'msg-error'
+    resultClass.value = res.status === 'criada' ? 'msg-success' : res.status === 'ja_existe' ? 'msg-info' : 'msg-error'
+    if (res.status !== 'rejeitada') pasteUrl.value = ''
   } catch {
-    resultMessage.value = 'Erro ao enviar. Verifique a URL e tente novamente.'
+    resultMessage.value = 'Não foi possível enviar a nota. Confira o link e tente novamente.'
     resultClass.value = 'msg-error'
-  } finally {
-    loading.value = false
-    pasteUrl.value = ''
-    // Stop camera if it decoded the URL
-    if (scanner.isScanning.value) stopScanner()
-  }
+  } finally { loading.value = false }
 }
-
-function startScanner() {
+async function startScanner() {
+  if (!videoEl.value || startingCamera.value) return
   resultMessage.value = ''
-  if (!videoEl.value) return
-  scanner.start(videoEl.value, (decodedUrl) => {
-    submitUrl(decodedUrl)
-  })
+  startingCamera.value = true
+  try { await scanner.start(videoEl.value, submitUrl) } finally { startingCamera.value = false }
 }
-
-function stopScanner() {
-  scanner.stop()
-}
-
-onUnmounted(() => {
-  scanner.stop()
-})
+function stopScanner() { scanner.stop() }
+onUnmounted(stopScanner)
 </script>
-
-<style scoped>
-.page {
-  max-width: 480px;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
-  font-family: system-ui, sans-serif;
-}
-
-h1 {
-  font-size: 1.6rem;
-  margin-bottom: 0.25rem;
-}
-
-.subtitle {
-  color: #555;
-  margin-bottom: 1.5rem;
-  font-size: 0.95rem;
-}
-
-/* Buttons */
-.btn {
-  display: inline-block;
-  padding: 0.65rem 1.25rem;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.btn-primary {
-  background: #1a73e8;
-  color: #fff;
-}
-.btn-primary:hover:not(:disabled) {
-  opacity: 0.88;
-}
-.btn-secondary {
-  background: #e0e0e0;
-  color: #333;
-}
-
-/* Camera */
-.scanner-section {
-  margin-bottom: 1.5rem;
-}
-.video-wrapper {
-  margin-top: 1rem;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #000;
-}
-.video-preview {
-  width: 100%;
-  display: block;
-}
-
-/* Paste fallback */
-.paste-section {
-  margin-bottom: 1rem;
-}
-.paste-label {
-  display: block;
-  font-size: 0.9rem;
-  color: #444;
-  margin-bottom: 0.4rem;
-}
-.paste-row {
-  display: flex;
-  gap: 0.5rem;
-}
-.paste-input {
-  flex: 1;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  font-size: 0.95rem;
-  min-width: 0;
-}
-.paste-input:focus {
-  outline: 2px solid #1a73e8;
-  outline-offset: 1px;
-}
-
-/* Result messages */
-.msg {
-  margin-top: 1rem;
-  padding: 0.75rem 1rem;
-  border-radius: 6px;
-  font-size: 0.95rem;
-}
-.msg-success {
-  background: #e6f4ea;
-  color: #1e6e38;
-}
-.msg-info {
-  background: #e8f0fe;
-  color: #174ea6;
-}
-.msg-error {
-  background: #fce8e6;
-  color: #b31412;
-}
-
-/* Nav */
-.nav-link {
-  margin-top: 2rem;
-  font-size: 0.95rem;
-}
-.nav-link a {
-  color: #1a73e8;
-  text-decoration: none;
-}
-.nav-link a:hover {
-  text-decoration: underline;
-}
-</style>
