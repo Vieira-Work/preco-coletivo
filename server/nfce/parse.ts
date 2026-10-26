@@ -71,15 +71,29 @@ export function parseNfcePage(html: string): NfceData {
   // CNPJ is in a .text div that contains "CNPJ:"
   const textDivs = root.querySelectorAll('.text')
   let cnpjRaw: string | null = null
-  let enderecoRaw: string | null = null
+  let cnpjEl: (typeof textDivs)[0] | null = null
 
   for (const div of textDivs) {
-    const text = div.text
-    if (text.includes('CNPJ:')) {
-      cnpjRaw = text
-    } else if (cnpjRaw !== null && enderecoRaw === null) {
-      // The address div immediately follows the CNPJ div
-      enderecoRaw = text
+    if (div.text.includes('CNPJ:')) {
+      cnpjRaw = div.text
+      cnpjEl = div
+      break
+    }
+  }
+
+  // Locate the address structurally: it must be the next element sibling of the
+  // CNPJ div within the same parent container.  This avoids silently misreading
+  // if another .text node is ever inserted elsewhere on the page.
+  let enderecoRaw: string | null = null
+  if (cnpjEl) {
+    const siblings = cnpjEl.parentNode?.childNodes ?? []
+    let found = false
+    for (const node of siblings) {
+      if (found && node.nodeType === 1 /* ELEMENT_NODE */) {
+        enderecoRaw = (node as typeof cnpjEl).text
+        break
+      }
+      if (node === cnpjEl) found = true
     }
   }
 
@@ -168,10 +182,15 @@ export function parseNfcePage(html: string): NfceData {
 
   // ── Valor Total (valor a pagar) ────────────────────────────────────────────
 
-  // The "Valor a pagar R$:" row has class "linhaShade", total in ".txtMax"
-  const linhaShade = root.querySelector('.linhaShade')
+  // The "Valor a pagar R$:" row has class "linhaShade" and a <label> containing
+  // "pagar".  We explicitly match on that label so a future "descontos" or other
+  // shaded row cannot be accidentally selected.
+  const linhaShadeRows = root.querySelectorAll('.linhaShade')
+  const linhaShade = linhaShadeRows.find((el) =>
+    el.querySelector('label')?.text.toLowerCase().includes('pagar'),
+  ) ?? null
   if (!linhaShade) {
-    throw new Error('Valor a pagar não encontrado (.linhaShade)')
+    throw new Error('Valor a pagar não encontrado (.linhaShade com label "pagar")')
   }
   const valorTotalEl = linhaShade.querySelector('.txtMax')
   if (!valorTotalEl) {

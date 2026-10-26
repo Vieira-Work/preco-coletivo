@@ -14,7 +14,7 @@ describe('parseNfcePage', () => {
     const result = parseNfcePage(fixtureHtml)
     expect(result.estabelecimento.cnpj).toBe('03843785000233')
     expect(result.estabelecimento.razaoSocial).toContain('COMERCIAL MELHOR')
-    expect(result.estabelecimento.endereco).toBeTruthy()
+    expect(result.estabelecimento.endereco).toContain('RUA XAVANTES')
     expect(result.estabelecimento.municipio).toContain('GUARATINGUETA')
     expect(result.estabelecimento.uf).toBe('SP')
   })
