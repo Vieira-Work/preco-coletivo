@@ -15,7 +15,8 @@
   "dependencies": {
     "@nuxtjs/supabase": "^1.5.0",
     "node-html-parser": "^9.0.5",
-    "nuxt": "^4.0.0"
+    "nuxt": "^4.0.0",
+    "qr-scanner": "^1.4.2"
   },
   "devDependencies": {
     "@nuxt/test-utils": "^4.0.0",
