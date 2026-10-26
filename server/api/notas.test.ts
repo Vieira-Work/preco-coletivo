@@ -33,14 +33,28 @@ const { handlePostNota } = await import('./notas.post.js')
 const { fetchNfceHtml, notaExists } = await import('../nfce/repository.js')
 
 // ── Local Supabase ────────────────────────────────────────────────────────────
+//
+// Both vars must be supplied via the environment — never fall back to a
+// hardcoded secret.  Run `supabase status` to obtain the values for your
+// local instance, then either:
+//   export SUPABASE_URL=http://127.0.0.1:54331
+//   export SUPABASE_SERVICE_KEY=<service_role_key from supabase status>
+// or prefix the test command:
+//   SUPABASE_URL=... SUPABASE_SERVICE_KEY=... npx vitest run server/api/notas.test.ts
 
-const SUPABASE_URL = process.env.SUPABASE_URL ?? 'http://127.0.0.1:54331'
-const SUPABASE_SERVICE_KEY =
-  process.env.SUPABASE_SERVICE_KEY ??
-  'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz'
+const SUPABASE_URL = process.env.SUPABASE_URL
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY
+
+if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
+  throw new Error(
+    'Integration tests require SUPABASE_URL and SUPABASE_SERVICE_KEY env vars.\n' +
+      'Run `supabase status` to get the values, then prefix the test command:\n' +
+      '  SUPABASE_URL=http://127.0.0.1:<api-port> SUPABASE_SERVICE_KEY=<key> npx vitest run server/api/notas.test.ts',
+  )
+}
 
 function getClient(): SupabaseClient {
-  return createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
+  return createClient(SUPABASE_URL!, SUPABASE_SERVICE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 }

@@ -106,8 +106,18 @@ export async function saveNota(
     .select('id')
     .single()
 
-  if (notaErr || !notaRow) {
-    throw new Error(`saveNota: insert nota failed: ${notaErr?.message}`)
+  if (notaErr) {
+    // Postgres unique-violation code 23505 means a concurrent submission beat us
+    // to it.  The DB constraint is the authoritative dedup guard — treat this as
+    // a clean no-op (note already exists) rather than an error.
+    if ((notaErr as { code?: string }).code === '23505') {
+      return
+    }
+    throw new Error(`saveNota: insert nota failed: ${notaErr.message}`)
+  }
+
+  if (!notaRow) {
+    throw new Error('saveNota: insert nota returned no row')
   }
 
   const notaId: string = notaRow.id
