@@ -1,0 +1,24 @@
+{
+  "name": "preco-coletivo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "nuxt": "^3.17.5",
+    "@nuxtjs/supabase": "^1.5.0"
+  },
+  "devDependencies": {
+    "@nuxt/test-utils": "^3.17.5",
+    "vitest": "^3.2.0",
+    "typescript": "^5.6.0"
+  }
+}
