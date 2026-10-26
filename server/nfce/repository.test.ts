@@ -71,7 +71,8 @@ describe('repository (integration)', () => {
   })
 
   it('saveNota inserts 1 estabelecimento, 1 nota, 5 item_nota, 5 observacao_preco', async () => {
-    await saveNota(client, fixtureData)
+    const inserted = await saveNota(client, fixtureData)
+    expect(inserted).toBe(true)
 
     const { count: estCount } = await client
       .from('estabelecimento')
@@ -95,8 +96,10 @@ describe('repository (integration)', () => {
   })
 
   it('saveNota is idempotent: calling it twice yields still 1 nota and 5 observacoes', async () => {
-    await saveNota(client, fixtureData)
-    await saveNota(client, fixtureData)
+    const first = await saveNota(client, fixtureData)
+    expect(first).toBe(true)
+    const second = await saveNota(client, fixtureData)
+    expect(second).toBe(false)
 
     const { count: notaCount } = await client
       .from('nota')
@@ -182,7 +185,7 @@ describe('repository (integration)', () => {
     expect((dupResult.error as { code?: string } | null)?.code).toBe('23505')
 
     // ── 3. saveNota must be a clean no-op — no throw, no duplicate rows ───────
-    await expect(saveNota(client, fixtureData)).resolves.toBeUndefined()
+    await expect(saveNota(client, fixtureData)).resolves.toBe(false)
 
     const { count: notaCount } = await client
       .from('nota')

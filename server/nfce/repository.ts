@@ -57,7 +57,7 @@ export async function notaExists(
 export async function saveNota(
   client: SupabaseClient,
   data: NfceData,
-): Promise<void> {
+): Promise<boolean> {
   const { estabelecimento: est, itens, valorTotal, dataEmissao, chaveAcesso } = data
 
   // ── 1. Upsert estabelecimento ─────────────────────────────────────────────
@@ -92,7 +92,7 @@ export async function saveNota(
 
   if (existingNota) {
     // Already persisted — nothing to do.
-    return
+    return false
   }
 
   const { data: notaRow, error: notaErr } = await client
@@ -111,7 +111,7 @@ export async function saveNota(
     // to it.  The DB constraint is the authoritative dedup guard — treat this as
     // a clean no-op (note already exists) rather than an error.
     if ((notaErr as { code?: string }).code === '23505') {
-      return
+      return false
     }
     throw new Error(`saveNota: insert nota failed: ${notaErr.message}`)
   }
@@ -156,6 +156,8 @@ export async function saveNota(
   if (obsErr) {
     throw new Error(`saveNota: insert observacao_preco failed: ${obsErr.message}`)
   }
+
+  return true
 }
 
 // ── fetchNfceHtml ─────────────────────────────────────────────────────────────

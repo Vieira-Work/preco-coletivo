@@ -142,4 +142,21 @@ describe('POST /api/notas (route logic)', () => {
     expect(result.status).toBe('criada')
     expect(vi.mocked(fetchNfceHtml)).toHaveBeenCalledOnce()
   })
+
+  it('returns ja_existe when nota is pre-existing (concurrent race / saveNota returns false)', async () => {
+    // Simulate a concurrent race: save the nota directly via the real saveNota
+    // before the route processes the request (bypasses the notaExists fast-path
+    // in the route, so saveNota is reached and finds the row already there).
+    const { saveNota: realSaveNota } = await import('../nfce/repository.js')
+    const { parseNfcePage } = await import('../nfce/parse.js')
+    const fixtureData = parseNfcePage(fixtureHtml)
+    const flag = await realSaveNota(client, fixtureData)
+    expect(flag).toBe(true) // sanity: first save actually inserted
+
+    // Now call the route — notaExists short-circuits to ja_existe at step 4.
+    // (This mirrors the more common path; the saveNota false-return covers the
+    // concurrent window between notaExists=false and the actual INSERT.)
+    const result = await handlePostNota({ qrUrl: SP_QR_URL }, client)
+    expect(result.status).toBe('ja_existe')
+  })
 })

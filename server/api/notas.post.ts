@@ -104,9 +104,9 @@ export async function handlePostNota(
   }
 
   // ── 7. Persist ────────────────────────────────────────────────────────────
-  await saveNota(client, data)
+  const inserted = await saveNota(client, data)
 
-  return { status: 'criada' }
+  return { status: inserted ? 'criada' : 'ja_existe' }
 }
 
 // ── h3 event handler (Nuxt server route) ─────────────────────────────────────
