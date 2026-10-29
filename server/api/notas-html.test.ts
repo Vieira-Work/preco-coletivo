@@ -54,4 +54,22 @@ describe('ingestão por html fornecido pelo cliente', () => {
     expect(res.status).toBe('rejeitada')
     expect(saveNota).not.toHaveBeenCalled()
   })
+
+  it('salva só os itens não excluídos', async () => {
+    // O fixture tem 5 itens; excluindo o índice 0, sobram 4.
+    vi.mocked(notaExists).mockResolvedValue(false)
+    vi.mocked(saveNota).mockResolvedValue(true)
+    await handlePostNota({ qrUrl, html: rjHtml, itensExcluidos: [0] }, client)
+    expect(saveNota).toHaveBeenCalledWith(
+      client,
+      expect.objectContaining({ itens: expect.objectContaining({ length: 4 }) }),
+    )
+  })
+
+  it('rejeita quando todos os itens são excluídos', async () => {
+    vi.mocked(notaExists).mockResolvedValue(false)
+    const res = await handlePostNota({ qrUrl, html: rjHtml, itensExcluidos: [0, 1, 2, 3, 4] }, client)
+    expect(res.status).toBe('rejeitada')
+    expect(saveNota).not.toHaveBeenCalled()
+  })
 })

@@ -22,6 +22,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { extractQrParam, parseChaveFromQrParam, matchesQrState } from '../../shared/nfce/chave.js'
 import { parseNfcePage } from '../nfce/parse.js'
 import { notaExists, saveNota, fetchNfceHtml } from '../nfce/repository.js'
+import { filterItens } from '../nfce/selecao.js'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -124,7 +125,18 @@ export async function handlePostNota(
     return { status: 'rejeitada', motivo: 'A nota retornada pela Sefaz não corresponde ao QR code enviado.' }
   }
 
-  // ── 7. Persist ────────────────────────────────────────────────────────────
+  // ── 7. Drop items the user chose not to share (Fluxo C) ───────────────────
+  if (
+    Array.isArray(body.itensExcluidos) &&
+    body.itensExcluidos.every((i) => typeof i === 'number')
+  ) {
+    data = filterItens(data, body.itensExcluidos)
+    if (data.itens.length === 0) {
+      return { status: 'rejeitada', motivo: 'Nenhum item selecionado para compartilhar.' }
+    }
+  }
+
+  // ── 8. Persist ────────────────────────────────────────────────────────────
   const inserted = await saveNota(client, data)
 
   return { status: inserted ? 'criada' : 'ja_existe' }
