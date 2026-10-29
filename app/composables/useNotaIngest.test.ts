@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-vi.mock('../plugins/rj-ingest', () => ({ RjIngest: { fetchNota: vi.fn() } }))
-import { RjIngest } from '../plugins/rj-ingest'
+vi.mock('../capacitor/rj-ingest', () => ({ RjIngest: { fetchNota: vi.fn() } }))
+import { RjIngest } from '../capacitor/rj-ingest'
 import { useNotaIngest } from './useNotaIngest'
 
 const rjChave = '33261010988303000380650030003311521446992329'

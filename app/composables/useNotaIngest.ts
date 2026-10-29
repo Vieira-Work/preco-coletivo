@@ -1,4 +1,4 @@
-import { RjIngest } from '../plugins/rj-ingest'
+import { RjIngest } from '../capacitor/rj-ingest'
 import { parseNfcePage, type NfceData } from '../../shared/nfce/parse'
 import { extractQrParam, parseChaveFromQrParam, ufFromChave } from '../../shared/nfce/chave'
 

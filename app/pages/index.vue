@@ -39,6 +39,8 @@ import { statusToMessage } from '#shared/notas/statusMessage'
 import type { NotaApiResponse } from '#shared/notas/statusMessage'
 const scanner = useQrScanner()
 const { ingest } = useNotaIngest()
+// Base da API: relativa no site; a URL hospedada quando rodando no app.
+const apiBase = useRuntimeConfig().public.apiBase
 const videoEl = ref<HTMLVideoElement | null>(null)
 const scanButton = ref<HTMLButtonElement | null>(null)
 const pasteUrl = ref('')
@@ -72,7 +74,7 @@ async function submitUrl(url: string) {
 async function enviar(qrUrl: string, html?: string, itensExcluidos?: number[]) {
   loading.value = true
   try {
-    const res = await $fetch<NotaApiResponse>('/api/notas', { method: 'POST', body: { qrUrl, html, itensExcluidos } })
+    const res = await $fetch<NotaApiResponse>(`${apiBase}/api/notas`, { method: 'POST', body: { qrUrl, html, itensExcluidos } })
     resultMessage.value = statusToMessage(res)
     resultClass.value = res.status === 'criada' ? 'msg-success' : res.status === 'ja_existe' ? 'msg-info' : 'msg-error'
     if (res.status !== 'rejeitada') { pasteUrl.value = ''; revisao.value = null }
