@@ -68,3 +68,18 @@ describe('isSaoPaulo', () => {
     expect(isSaoPaulo(rjChave)).toBe(false)
   })
 })
+
+describe('RJ QR code', () => {
+  const p = '33261010988303000380650030003311521446992329|2|1|2|E33BE7F5E37C01C4028112FE6553453BD053941A'
+  it('accepts the original RJ URL and decodes p', () => {
+    expect(extractQrParam('https://consultadfe.fazenda.rj.gov.br/consultaNFCe/QRCode?p=' + encodeURIComponent(p))).toBe(p)
+  })
+  it('rejects the session URL without the original key', () => {
+    expect(extractQrParam('https://consultadfe.fazenda.rj.gov.br/consultaNFCe/paginas/resultadoQRCode2.faces?cid=1')).toBeNull()
+  })
+  it('rejects unsafe protocols, credentials and lookalike hosts', () => {
+    for (const base of ['ftp://consultadfe.fazenda.rj.gov.br', 'https://user@consultadfe.fazenda.rj.gov.br', 'https://consultadfe.fazenda.rj.gov.br.evil.test']) {
+      expect(extractQrParam(base + '/consultaNFCe/QRCode?p=' + p)).toBeNull()
+    }
+  })
+})

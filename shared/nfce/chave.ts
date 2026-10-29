@@ -1,7 +1,7 @@
 const SP_HOSTS = new Set(['nfce.fazenda.sp.gov.br', 'www.nfce.fazenda.sp.gov.br'])
 
 /**
- * Extracts the `p` query-string parameter from an NFC-e SP consult URL.
+ * Extracts the `p` query-string parameter from an NFC-e SP/RJ consult URL.
  * Returns null if the URL is invalid, from a foreign host, has a wrong path,
  * or lacks the `p` param.
  */
@@ -13,11 +13,18 @@ export function extractQrParam(url: string): string | null {
     return null
   }
 
-  if (!SP_HOSTS.has(parsed.hostname)) {
+  if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.port) {
     return null
   }
 
-  if (!parsed.pathname.includes('NFCeConsultaPublica')) {
+  const isSp = SP_HOSTS.has(parsed.hostname)
+  const isRj = parsed.hostname === 'consultadfe.fazenda.rj.gov.br'
+  if (!isSp && !isRj) {
+    return null
+  }
+
+  if ((isSp && !parsed.pathname.includes('NFCeConsultaPublica')) ||
+      (isRj && parsed.pathname !== '/consultaNFCe/QRCode')) {
     return null
   }
 
@@ -55,4 +62,10 @@ export function ufFromChave(chave: string): string {
  */
 export function isSaoPaulo(chave: string): boolean {
   return ufFromChave(chave) === '35'
+}
+
+/** Match the key's state to the official portal receiving the request. */
+export function matchesQrState(url: string, chave: string): boolean {
+  const host = new URL(url).hostname
+  return ufFromChave(chave) === (SP_HOSTS.has(host) ? '35' : '33')
 }

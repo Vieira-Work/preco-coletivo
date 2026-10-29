@@ -203,7 +203,7 @@ export function parseNfcePage(html: string): NfceData {
   // "Emissão: 26/10/2026 11:39:25" is inside an <li> in .jqm-collapsible
   // Find the <li> that contains the word "Emissão:"
   let dataEmissao: string | null = null
-  const listItems = root.querySelectorAll('ul.jqm-listview li')
+  const listItems = root.querySelectorAll('ul.jqm-listview li, ul[data-role="listview"] li')
   for (const li of listItems) {
     const text = li.text
     const emissaoMatch = text.match(

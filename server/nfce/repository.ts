@@ -166,6 +166,17 @@ export async function saveNota(
 const FETCH_TIMEOUT_MS = 10_000
 
 /**
+ * Sefaz portals (notably RJ, behind F5 Shape bot-defense) serve a block page
+ * — HTTP 200, but with "bloqueia acessos..." instead of the note — to any
+ * request whose User-Agent is missing or non-browser (curl, bare fetch). A
+ * mainstream browser UA is a necessary first gate. It is NOT sufficient for RJ,
+ * which also scores IP reputation and browser fingerprint; see
+ * docs/spikes/rj-browser.md. We still treat the block page as a hard failure.
+ */
+const BROWSER_USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+/**
  * GETs the Sefaz NFC-e consult page and returns the HTML body as a string.
  * Throws if the response status is not 200 or if the request times out.
  */
@@ -173,22 +184,45 @@ export async function fetchNfceHtml(url: string): Promise<string> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
 
-  let response: Response
+  const origin = new URL(url).origin
+  const cookies = new Map<string, string>()
   try {
-    response = await fetch(url, { signal: controller.signal })
-  } catch (err) {
-    throw new Error(
-      `Sefaz indisponível: falha ao conectar (${(err as Error).message})`,
-    )
+    for (let redirects = 0; redirects <= 5; redirects++) {
+      const response = await fetch(url, {
+        signal: controller.signal,
+        redirect: 'manual',
+        headers: {
+          'User-Agent': BROWSER_USER_AGENT,
+          Accept: 'text/html,application/xhtml+xml',
+          'Accept-Language': 'pt-BR,pt;q=0.9',
+          ...(cookies.size ? { Cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join('; ') } : {}),
+        },
+      })
+      for (const cookie of response.headers.getSetCookie()) {
+        const pair = cookie.split(';')[0]
+        const separator = pair.indexOf('=')
+        if (separator > 0) cookies.set(pair.slice(0, separator), pair.slice(separator + 1))
+      }
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        const location = response.headers.get('location')
+        if (!location) throw new Error('Redirecionamento da Sefaz sem destino')
+        const next = new URL(location, url)
+        if (next.origin !== origin || next.username || next.password) {
+          throw new Error('Redirecionamento da Sefaz para destino não permitido')
+        }
+        await response.body?.cancel()
+        url = next.href
+        continue
+      }
+      if (response.status !== 200) throw new Error(`Sefaz indisponível: resposta HTTP ${response.status}`)
+      const html = await response.text()
+      if (/bloqueia acessos provenientes|mensagem de bloqueio/i.test(html)) {
+        throw new Error('SEFAZ_IP_BLOCKED')
+      }
+      return html
+    }
+    throw new Error('Limite de redirecionamentos da Sefaz excedido')
   } finally {
     clearTimeout(timer)
   }
-
-  if (response.status !== 200) {
-    throw new Error(
-      `Sefaz indisponível: resposta HTTP ${response.status}`,
-    )
-  }
-
-  return response.text()
 }
