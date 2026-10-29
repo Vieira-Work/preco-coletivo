@@ -89,6 +89,12 @@ export async function handlePostNota(
 
   let html: string
   if (providedHtml) {
+    if (/bloqueia acessos provenientes|mensagem de bloqueio/i.test(providedHtml)) {
+      return {
+        status: 'rejeitada',
+        motivo: 'A consulta no app foi bloqueada pela Sefaz. Tente novamente.',
+      }
+    }
     html = providedHtml
   } else {
     try {

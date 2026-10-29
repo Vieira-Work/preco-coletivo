@@ -35,4 +35,23 @@ describe('ingestão por html fornecido pelo cliente', () => {
       expect(fetchNfceHtml).toHaveBeenCalledOnce()
     }
   })
+
+  it('rejeita html que é a página de bloqueio da Sefaz', async () => {
+    vi.mocked(notaExists).mockResolvedValue(false)
+    const res = await handlePostNota(
+      { qrUrl, html: 'nosso serviço bloqueia acessos provenientes desses endereços IP' },
+      client,
+    )
+    expect(res.status).toBe('rejeitada')
+    expect(res.motivo).toMatch(/bloque/i)
+    expect(saveNota).not.toHaveBeenCalled()
+  })
+
+  it('rejeita html de uma nota com chave diferente do QR', async () => {
+    vi.mocked(notaExists).mockResolvedValue(false)
+    // spHtml carrega a chave de SP, que não corresponde ao qrUrl de RJ.
+    const res = await handlePostNota({ qrUrl, html: spHtml }, client)
+    expect(res.status).toBe('rejeitada')
+    expect(saveNota).not.toHaveBeenCalled()
+  })
 })
