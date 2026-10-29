@@ -126,10 +126,7 @@ export async function handlePostNota(
   }
 
   // ── 7. Drop items the user chose not to share (Fluxo C) ───────────────────
-  if (
-    Array.isArray(body.itensExcluidos) &&
-    body.itensExcluidos.every((i) => typeof i === 'number')
-  ) {
+  if (Array.isArray(body.itensExcluidos)) {
     data = filterItens(data, body.itensExcluidos)
     if (data.itens.length === 0) {
       return { status: 'rejeitada', motivo: 'Nenhum item selecionado para compartilhar.' }

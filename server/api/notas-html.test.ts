@@ -66,6 +66,17 @@ describe('ingestão por html fornecido pelo cliente', () => {
     )
   })
 
+  it('honra os índices válidos mesmo se a lista tiver elementos não-numéricos', async () => {
+    // Fail-safe: uma lista malformada não pode anular a exclusão (privacidade).
+    vi.mocked(notaExists).mockResolvedValue(false)
+    vi.mocked(saveNota).mockResolvedValue(true)
+    await handlePostNota({ qrUrl, html: rjHtml, itensExcluidos: [0, 'x'] }, client)
+    expect(saveNota).toHaveBeenCalledWith(
+      client,
+      expect.objectContaining({ itens: expect.objectContaining({ length: 4 }) }),
+    )
+  })
+
   it('rejeita quando todos os itens são excluídos', async () => {
     vi.mocked(notaExists).mockResolvedValue(false)
     const res = await handlePostNota({ qrUrl, html: rjHtml, itensExcluidos: [0, 1, 2, 3, 4] }, client)
