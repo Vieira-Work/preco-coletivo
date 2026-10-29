@@ -13,6 +13,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@capacitor/core": "^8.6.0",
+    "@capacitor/ios": "^8.6.0",
     "@supabase/supabase-js": "^2.118.0",
     "chart.js": "^4.6.1",
     "leaflet": "^1.9.4",
@@ -21,6 +23,7 @@
     "qr-scanner": "^1.4.2"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.0",
     "@nuxt/test-utils": "^4.0.0",
     "@types/leaflet": "^1.9.22",
     "typescript": "^5.6.0",
