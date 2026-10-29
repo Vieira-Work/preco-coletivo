@@ -20,7 +20,7 @@
 import { defineEventHandler, readBody, createError } from 'h3'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { extractQrParam, parseChaveFromQrParam, matchesQrState } from '../../shared/nfce/chave.js'
-import { parseNfcePage } from '../nfce/parse.js'
+import { parseNfcePage } from '../../shared/nfce/parse.js'
 import { notaExists, saveNota, fetchNfceHtml } from '../nfce/repository.js'
 import { filterItens } from '../nfce/selecao.js'
 

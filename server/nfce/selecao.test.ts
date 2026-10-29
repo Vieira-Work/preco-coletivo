@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NfceData } from './parse'
+import type { NfceData } from '../../shared/nfce/parse'
 import { filterItens } from './selecao'
 
 const item = (descricao: string, valor: number): NfceData['itens'][number] => ({

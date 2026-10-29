@@ -1,4 +1,4 @@
-import type { NfceData } from './parse.js'
+import type { NfceData } from '../../shared/nfce/parse.js'
 
 /**
  * Returns a copy of `data` without the items at the given indices.

@@ -148,7 +148,7 @@ describe('POST /api/notas (route logic)', () => {
     // before the route processes the request (bypasses the notaExists fast-path
     // in the route, so saveNota is reached and finds the row already there).
     const { saveNota: realSaveNota } = await import('../nfce/repository.js')
-    const { parseNfcePage } = await import('../nfce/parse.js')
+    const { parseNfcePage } = await import('../../shared/nfce/parse.js')
     const fixtureData = parseNfcePage(fixtureHtml)
     const flag = await realSaveNota(client, fixtureData)
     expect(flag).toBe(true) // sanity: first save actually inserted

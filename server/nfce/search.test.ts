@@ -11,10 +11,10 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { parseNfcePage } from './parse.js'
+import { parseNfcePage } from '../../shared/nfce/parse.js'
 import { saveNota } from './repository.js'
 import { searchPrecos } from './search.js'
-import type { NfceData } from './parse.js'
+import type { NfceData } from '../../shared/nfce/parse.js'
 
 // ── Local Supabase connection ─────────────────────────────────────────────────
 

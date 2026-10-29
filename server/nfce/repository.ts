@@ -10,7 +10,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { NfceData } from './parse.js'
+import type { NfceData } from '../../shared/nfce/parse.js'
 
 // ── notaExists ────────────────────────────────────────────────────────────────
 
