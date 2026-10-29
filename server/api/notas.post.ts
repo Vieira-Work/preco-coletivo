@@ -5,9 +5,9 @@
  * Response: { status: 'criada' | 'ja_existe' | 'rejeitada'; motivo?: string }
  *
  * Checks (cheapest-first):
- *   1. extractQrParam     — validates URL format / SP hostname / path
+ *   1. extractQrParam     — validates URL format / SP/RJ hostname / path
  *   2. parseChaveFromQrParam — extracts and validates the 44-digit chave
- *   3. isSaoPaulo         — rejects non-SP notes BEFORE any network call
+ *   3. matchesQrState         — rejects mismatched states BEFORE any network call
  *   4. notaExists         — short-circuits to 'ja_existe' (1 DB read, no write)
  *   5. fetchNfceHtml      — scrapes Sefaz page
  *   6. parseNfcePage      — parses HTML
@@ -19,7 +19,7 @@
 
 import { defineEventHandler, readBody, createError } from 'h3'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { extractQrParam, parseChaveFromQrParam, isSaoPaulo } from '../../shared/nfce/chave.js'
+import { extractQrParam, parseChaveFromQrParam, matchesQrState } from '../../shared/nfce/chave.js'
 import { parseNfcePage } from '../nfce/parse.js'
 import { notaExists, saveNota, fetchNfceHtml } from '../nfce/repository.js'
 
@@ -38,7 +38,7 @@ export interface PostNotaResponse {
  * without needing the Nuxt runtime.
  */
 export async function handlePostNota(
-  body: { qrUrl: unknown },
+  body: { qrUrl: unknown; html?: unknown; itensExcluidos?: unknown },
   client: SupabaseClient,
 ): Promise<PostNotaResponse> {
   const { qrUrl } = body
@@ -52,7 +52,7 @@ export async function handlePostNota(
   if (!p) {
     return {
       status: 'rejeitada',
-      motivo: 'URL não reconhecida como QR code NFC-e de São Paulo.',
+      motivo: 'URL não reconhecida como QR code NFC-e de São Paulo ou do Rio de Janeiro.',
     }
   }
 
@@ -67,12 +67,12 @@ export async function handlePostNota(
     }
   }
 
-  // ── 3. Reject non-SP notes (cheapest network guard) ───────────────────────
-  if (!isSaoPaulo(chave)) {
+  // ── 3. Reject mismatched states (cheapest network guard) ───────────────────────
+  if (!matchesQrState(qrUrl, chave)) {
     return {
       status: 'rejeitada',
       motivo:
-        'Esta nota não pertence ao estado de São Paulo e não pode ser registrada.',
+        'A chave da nota não corresponde ao estado do portal de São Paulo ou do Rio de Janeiro.',
     }
   }
 
@@ -81,14 +81,25 @@ export async function handlePostNota(
     return { status: 'ja_existe' }
   }
 
-  // ── 5. Fetch the Sefaz page ───────────────────────────────────────────────
+  // ── 5. Obtain the Sefaz page HTML ─────────────────────────────────────────
+  // When the client pre-fetched the page (RJ, via in-app WebView), use the
+  // provided HTML and skip the server fetch. Otherwise fetch server-side (SP).
+  const providedHtml =
+    typeof body.html === 'string' && body.html.trim() ? body.html : null
+
   let html: string
-  try {
-    html = await fetchNfceHtml(qrUrl)
-  } catch {
-    return {
-      status: 'rejeitada',
-      motivo: 'Serviço da Sefaz indisponível. Tente novamente mais tarde.',
+  if (providedHtml) {
+    html = providedHtml
+  } else {
+    try {
+      html = await fetchNfceHtml(qrUrl)
+    } catch (error) {
+      return {
+        status: 'rejeitada',
+        motivo: error instanceof Error && error.message === 'SEFAZ_IP_BLOCKED'
+          ? 'A Sefaz bloqueou o acesso do servidor por IP. Não foi possível consultar esta nota.'
+          : 'Serviço da Sefaz indisponível. Tente novamente mais tarde.',
+      }
     }
   }
 
@@ -103,6 +114,10 @@ export async function handlePostNota(
     }
   }
 
+  if (data.chaveAcesso !== chave || data.estabelecimento.uf !== (chave.startsWith('33') ? 'RJ' : 'SP')) {
+    return { status: 'rejeitada', motivo: 'A nota retornada pela Sefaz não corresponde ao QR code enviado.' }
+  }
+
   // ── 7. Persist ────────────────────────────────────────────────────────────
   const inserted = await saveNota(client, data)
 
@@ -112,7 +127,7 @@ export async function handlePostNota(
 // ── h3 event handler (Nuxt server route) ─────────────────────────────────────
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ qrUrl: unknown }>(event)
+  const body = await readBody<{ qrUrl: unknown; html?: unknown; itensExcluidos?: unknown }>(event)
 
   // Build the service-role client from runtime env (server-side only).
   // In Nuxt the canonical way is serverSupabaseServiceRole(event) but that
