@@ -1,20 +1,18 @@
 import { RjIngest } from '../capacitor/rj-ingest'
-import { parseNfcePage, type NfceData } from '../../shared/nfce/parse'
-import { extractQrParam, parseChaveFromQrParam, ufFromChave } from '../../shared/nfce/chave'
+import { parseNfcePage, type NfceData } from '#shared/nfce/parse'
+import { extractQrParam, parseChaveFromQrParam, ufFromChave } from '#shared/nfce/chave'
 
 /**
- * Resultado da ingestão no cliente. Para RJ já trazemos o HTML (buscado pela
- * WebView) e os dados parseados (para a tela de revisão). Para SP, só o qrUrl —
- * o servidor é quem busca.
+ * Resultado da ingestão no cliente. Para todo estado a WebView busca o HTML e o
+ * cliente o parseia (só para montar a tela de revisão — o servidor re-parseia e
+ * é a fonte da verdade). A `uf` é derivada da chave, só para exibição.
  */
-export type IngestResult =
-  | { uf: 'RJ'; qrUrl: string; html: string; data: NfceData }
-  | { uf: 'SP'; qrUrl: string }
+export type IngestResult = { uf: 'SP' | 'RJ'; qrUrl: string; html: string; data: NfceData }
 
 /**
- * Roteia a ingestão por estado: RJ busca a nota via WebView (plugin) e parseia
- * para exibir; SP segue server-side. Erros do plugin (`SEFAZ_BLOCKED`/`TIMEOUT`)
- * e de parse são propagados para a página tratar.
+ * Busca a nota via WebView (plugin) e parseia para exibir, para qualquer estado.
+ * Erros do plugin (`SEFAZ_BLOCKED`/`TIMEOUT`) e de parse são propagados para a
+ * página tratar.
  */
 export function useNotaIngest() {
   async function ingest(qrUrl: string): Promise<IngestResult> {
@@ -25,11 +23,9 @@ export function useNotaIngest() {
     const chave = parseChaveFromQrParam(p)
     const uf = ufFromChave(chave) === '33' ? 'RJ' : 'SP'
 
-    if (uf === 'SP') return { uf: 'SP', qrUrl }
-
     const { html } = await RjIngest.fetchNota({ qrUrl })
     const data = parseNfcePage(html) // lança se o HTML não for uma nota válida
-    return { uf: 'RJ', qrUrl, html, data }
+    return { uf, qrUrl, html, data }
   }
 
   return { ingest }

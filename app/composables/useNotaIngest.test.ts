@@ -35,10 +35,14 @@ describe('useNotaIngest', () => {
     expect(RjIngest.fetchNota).toHaveBeenCalledWith({ qrUrl: rjQrUrl })
   })
 
-  it('SP: não chama o plugin, devolve só o qrUrl', async () => {
+  it('SP: busca via plugin e devolve data parseada', async () => {
+    vi.mocked(RjIngest.fetchNota).mockResolvedValue({ html: spHtml })
     const r = await ingest(spQrUrl)
-    expect(r).toEqual({ uf: 'SP', qrUrl: spQrUrl })
-    expect(RjIngest.fetchNota).not.toHaveBeenCalled()
+    expect(r).toMatchObject({
+      uf: 'SP', qrUrl: spQrUrl, html: spHtml,
+      data: { estabelecimento: { uf: 'SP' } },
+    })
+    expect(RjIngest.fetchNota).toHaveBeenCalledWith({ qrUrl: spQrUrl })
   })
 
   it('propaga erro quando parseNfcePage lança no html do plugin', async () => {
