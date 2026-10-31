@@ -16,7 +16,7 @@
     </section>
     <section class="how" aria-labelledby="how-title"><h2 id="how-title">Bom para você.<br>Melhor com todos.</h2><div class="step"><span class="step-number">01</span><h3>Escaneie sua nota</h3><p>Use o QR code da nota fiscal de uma compra em São Paulo ou no Rio de Janeiro.</p></div><div class="step"><span class="step-number">02</span><h3>Compartilhe os preços</h3><p>Os produtos e valores entram na base. Seu CPF fica de fora.</p></div><div class="step"><span class="step-number">03</span><h3>Consulte quando precisar</h3><p>Encontre registros de preços e acompanhe o histórico de cada loja.</p></div></section>
     <section id="contribuir" class="contribute" aria-labelledby="contribution-title">
-      <div><h2 id="contribution-title">Uma nota sua.<br>Uma ajuda para todos.</h2><p>Tem uma nota fiscal por aí? Aponte a câmera para o QR code e deixe o resto com a gente.</p><span class="availability">NFC-e de SP · RJ em validação</span></div>
+      <div><h2 id="contribution-title">Uma nota sua.<br>Uma ajuda para todos.</h2><p>Tem uma nota fiscal por aí? Aponte a câmera para o QR code e deixe o resto com a gente.</p><span class="availability">NFC-e de SP e RJ · pelo app</span></div>
       <div class="scanner-panel">
         <div v-show="scanner.isScanning.value" class="video-wrapper"><video ref="videoEl" playsinline muted aria-label="Câmera para leitura do QR code da nota" /></div>
         <button ref="scanButton" class="button button-primary" :disabled="loading || startingCamera" @click="scanner.isScanning.value ? stopScanner() : startScanner()">{{ startingCamera ? 'Abrindo câmera…' : scanner.isScanning.value ? 'Parar câmera' : 'Abrir câmera e escanear' }} <span aria-hidden="true">{{ scanner.isScanning.value ? '×' : '↗' }}</span></button>
@@ -48,8 +48,8 @@ const loading = ref(false)
 const startingCamera = ref(false)
 const resultMessage = ref('')
 const resultClass = ref('')
-// Nota RJ já buscada, aguardando o usuário revisar e confirmar o envio.
-const revisao = ref<Extract<IngestResult, { uf: 'RJ' }> | null>(null)
+// Nota já buscada pela WebView, aguardando o usuário revisar e confirmar o envio.
+const revisao = ref<IngestResult | null>(null)
 function focusContribution() { nextTick(() => scanButton.value?.focus({ preventScroll: true })) }
 async function submitUrl(url: string) {
   const trimmed = url.trim()
@@ -60,12 +60,9 @@ async function submitUrl(url: string) {
   stopScanner()
   try {
     const result = await ingest(trimmed)
-    if (result.uf === 'RJ') {
-      // Mostra a tela de revisão (Fluxo C); o envio só acontece em "Compartilhar".
-      revisao.value = result
-    } else {
-      await enviar(trimmed) // SP: o servidor busca a nota
-    }
+    // Mostra a tela de revisão (Fluxo C) para todo estado; o envio só acontece
+    // em "Compartilhar".
+    revisao.value = result
   } catch (e) {
     resultMessage.value = mensagemErroIngest(e)
     resultClass.value = 'msg-error'
