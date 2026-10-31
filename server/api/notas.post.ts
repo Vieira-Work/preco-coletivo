@@ -1,15 +1,16 @@
 /**
  * POST /api/notas
  *
- * Body: { qrUrl: string }
+ * Body: { qrUrl: string; html: string; itensExcluidos?: number[] }
  * Response: { status: 'criada' | 'ja_existe' | 'rejeitada'; motivo?: string }
  *
- * Checks (cheapest-first):
+ * O cliente (WebView do app) sempre envia o `html` da nota; o servidor não
+ * consulta a Sefaz. Checks (cheapest-first):
  *   1. extractQrParam     — validates URL format / SP/RJ hostname / path
  *   2. parseChaveFromQrParam — extracts and validates the 44-digit chave
- *   3. matchesQrState         — rejects mismatched states BEFORE any network call
+ *   3. matchesQrState         — rejects mismatched states BEFORE any DB call
  *   4. notaExists         — short-circuits to 'ja_existe' (1 DB read, no write)
- *   5. fetchNfceHtml      — scrapes Sefaz page
+ *   5. html obrigatório   — rejeita se ausente; re-parseia o HTML do cliente
  *   6. parseNfcePage      — parses HTML
  *   7. saveNota           — writes to DB
  *
@@ -21,7 +22,7 @@ import { defineEventHandler, readBody, createError } from 'h3'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { extractQrParam, parseChaveFromQrParam, matchesQrState } from '../../shared/nfce/chave.js'
 import { parseNfcePage } from '../../shared/nfce/parse.js'
-import { notaExists, saveNota, fetchNfceHtml } from '../nfce/repository.js'
+import { notaExists, saveNota } from '../nfce/repository.js'
 import { filterItens } from '../nfce/selecao.js'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -83,30 +84,16 @@ export async function handlePostNota(
   }
 
   // ── 5. Obtain the Sefaz page HTML ─────────────────────────────────────────
-  // When the client pre-fetched the page (RJ, via in-app WebView), use the
-  // provided HTML and skip the server fetch. Otherwise fetch server-side (SP).
-  const providedHtml =
-    typeof body.html === 'string' && body.html.trim() ? body.html : null
-
-  let html: string
-  if (providedHtml) {
-    if (/bloqueia acessos provenientes|mensagem de bloqueio/i.test(providedHtml)) {
-      return {
-        status: 'rejeitada',
-        motivo: 'A consulta no app foi bloqueada pela Sefaz. Tente novamente.',
-      }
-    }
-    html = providedHtml
-  } else {
-    try {
-      html = await fetchNfceHtml(qrUrl)
-    } catch (error) {
-      return {
-        status: 'rejeitada',
-        motivo: error instanceof Error && error.message === 'SEFAZ_IP_BLOCKED'
-          ? 'A Sefaz bloqueou o acesso do servidor por IP. Não foi possível consultar esta nota.'
-          : 'Serviço da Sefaz indisponível. Tente novamente mais tarde.',
-      }
+  // O cliente (WebView do app) sempre pré-busca a página e envia o HTML. O
+  // servidor nunca consulta a Sefaz — ele só re-parseia o HTML recebido.
+  const html = typeof body.html === 'string' && body.html.trim() ? body.html : null
+  if (!html) {
+    return { status: 'rejeitada', motivo: 'HTML da nota ausente. Reenvie pelo app.' }
+  }
+  if (/bloqueia acessos provenientes|mensagem de bloqueio/i.test(html)) {
+    return {
+      status: 'rejeitada',
+      motivo: 'A consulta no app foi bloqueada pela Sefaz. Tente novamente.',
     }
   }
 

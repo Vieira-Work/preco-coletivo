@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-vi.mock('../nfce/repository.js', () => ({ notaExists: vi.fn(), saveNota: vi.fn(), fetchNfceHtml: vi.fn() }))
+vi.mock('../nfce/repository.js', () => ({ notaExists: vi.fn(), saveNota: vi.fn() }))
 import { handlePostNota } from './notas.post'
-import { fetchNfceHtml, notaExists, saveNota } from '../nfce/repository'
+import { notaExists, saveNota } from '../nfce/repository'
 
 const chave = '33261010988303000380650030003311521446992329'
 const qrUrl = `https://consultadfe.fazenda.rj.gov.br/consultaNFCe/QRCode?p=${chave}|2|1|2|hash`
@@ -17,22 +17,21 @@ const rjHtml = spHtml
 afterEach(() => vi.resetAllMocks())
 
 describe('ingestão por html fornecido pelo cliente', () => {
-  it('usa o html fornecido e não chama o fetch da Sefaz', async () => {
+  it('usa o html fornecido pelo cliente', async () => {
     vi.mocked(notaExists).mockResolvedValue(false)
     vi.mocked(saveNota).mockResolvedValue(true)
     expect(await handlePostNota({ qrUrl, html: rjHtml }, client)).toEqual({ status: 'criada' })
-    expect(fetchNfceHtml).not.toHaveBeenCalled()
     expect(saveNota).toHaveBeenCalled()
   })
 
-  it('cai no fetch do servidor quando html é ausente, vazio ou não-string', async () => {
+  it('rejeita quando html é ausente, vazio ou não-string', async () => {
     for (const html of [undefined, '', '   ', 123]) {
       vi.resetAllMocks()
       vi.mocked(notaExists).mockResolvedValue(false)
-      vi.mocked(fetchNfceHtml).mockResolvedValue(rjHtml)
-      vi.mocked(saveNota).mockResolvedValue(true)
-      await handlePostNota({ qrUrl, html }, client)
-      expect(fetchNfceHtml).toHaveBeenCalledOnce()
+      const res = await handlePostNota({ qrUrl, html }, client)
+      expect(res.status).toBe('rejeitada')
+      expect(res.motivo).toMatch(/ausente/i)
+      expect(saveNota).not.toHaveBeenCalled()
     }
   })
 

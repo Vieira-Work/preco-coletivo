@@ -1,13 +1,14 @@
 /**
  * Route tests for POST /api/notas.
- * fetchNfceHtml is stubbed — no real network calls.
- * notaExists and saveNota use the real local Supabase (port 54331).
+ * O cliente sempre fornece o `html` da nota; o servidor não busca a SEFAZ.
+ * notaExists e saveNota usam o Supabase local real (port 54331).
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { handlePostNota } from './notas.post.js'
 
 // ── Fixture ───────────────────────────────────────────────────────────────────
 
@@ -16,21 +17,6 @@ const FIXTURE_PATH = join(
   '../../spike/fixtures/35261003843785000233652020000916541001718311.html',
 )
 const fixtureHtml = readFileSync(FIXTURE_PATH, 'utf8')
-
-// ── Stub fetchNfceHtml before importing the handler ───────────────────────────
-
-vi.mock('../nfce/repository.js', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../nfce/repository.js')>()
-  return {
-    ...real,
-    // fetchNfceHtml will be overridden per-test via vi.mocked
-    fetchNfceHtml: vi.fn(async (_url: string) => fixtureHtml),
-  }
-})
-
-// Import handler and repo AFTER mocking
-const { handlePostNota } = await import('./notas.post.js')
-const { fetchNfceHtml, notaExists } = await import('../nfce/repository.js')
 
 // ── Local Supabase ────────────────────────────────────────────────────────────
 //
@@ -86,36 +72,27 @@ describe('POST /api/notas (route logic)', () => {
   beforeEach(async () => {
     client = getClient()
     await clearTables(client)
-    vi.clearAllMocks()
-    vi.mocked(fetchNfceHtml).mockResolvedValue(fixtureHtml)
   })
 
-  it('rejects foreign-state (RJ) URL with motivo mentioning São Paulo, never calls fetchNfceHtml', async () => {
-    const result = await handlePostNota({ qrUrl: RJ_QR_URL }, client)
+  it('rejects foreign-state (RJ) URL with motivo mentioning São Paulo', async () => {
+    const result = await handlePostNota({ qrUrl: RJ_QR_URL, html: fixtureHtml }, client)
     expect(result.status).toBe('rejeitada')
     expect(result.motivo).toMatch(/São Paulo/i)
-    expect(vi.mocked(fetchNfceHtml)).not.toHaveBeenCalled()
   })
 
   it('rejects malformed URL (no p param)', async () => {
-    const result = await handlePostNota({ qrUrl: MALFORMED_URL }, client)
+    const result = await handlePostNota({ qrUrl: MALFORMED_URL, html: fixtureHtml }, client)
     expect(result.status).toBe('rejeitada')
-    expect(vi.mocked(fetchNfceHtml)).not.toHaveBeenCalled()
   })
 
   it('returns ja_existe for a note already in DB, no new observations', async () => {
     // First save
-    const first = await handlePostNota({ qrUrl: SP_QR_URL }, client)
+    const first = await handlePostNota({ qrUrl: SP_QR_URL, html: fixtureHtml }, client)
     expect(first.status).toBe('criada')
 
-    // Reset mock call count
-    vi.mocked(fetchNfceHtml).mockClear()
-
-    // Second save — should short-circuit
-    const second = await handlePostNota({ qrUrl: SP_QR_URL }, client)
+    // Second save — should short-circuit at notaExists
+    const second = await handlePostNota({ qrUrl: SP_QR_URL, html: fixtureHtml }, client)
     expect(second.status).toBe('ja_existe')
-    // fetchNfceHtml should not be called after notaExists returns true
-    expect(vi.mocked(fetchNfceHtml)).not.toHaveBeenCalled()
 
     // Count observations: still 5
     const { count } = await client
@@ -124,11 +101,9 @@ describe('POST /api/notas (route logic)', () => {
     expect(count).toBe(5)
   })
 
-  it('returns rejeitada with motivo ~ indisponível when fetchNfceHtml throws, nothing persisted', async () => {
-    vi.mocked(fetchNfceHtml).mockRejectedValue(new Error('HTTP 503'))
+  it('returns rejeitada when html is missing, nothing persisted', async () => {
     const result = await handlePostNota({ qrUrl: SP_QR_URL }, client)
     expect(result.status).toBe('rejeitada')
-    expect(result.motivo).toMatch(/indispon[íi]vel/i)
 
     // Nothing was persisted
     const { count } = await client
@@ -137,10 +112,9 @@ describe('POST /api/notas (route logic)', () => {
     expect(count).toBe(0)
   })
 
-  it('returns criada for a valid new SP URL (fetch stubbed)', async () => {
-    const result = await handlePostNota({ qrUrl: SP_QR_URL }, client)
+  it('returns criada for a valid new SP URL with client-provided html', async () => {
+    const result = await handlePostNota({ qrUrl: SP_QR_URL, html: fixtureHtml }, client)
     expect(result.status).toBe('criada')
-    expect(vi.mocked(fetchNfceHtml)).toHaveBeenCalledOnce()
   })
 
   it('returns ja_existe when nota is pre-existing (concurrent race / saveNota returns false)', async () => {
@@ -156,7 +130,7 @@ describe('POST /api/notas (route logic)', () => {
     // Now call the route — notaExists short-circuits to ja_existe at step 4.
     // (This mirrors the more common path; the saveNota false-return covers the
     // concurrent window between notaExists=false and the actual INSERT.)
-    const result = await handlePostNota({ qrUrl: SP_QR_URL }, client)
+    const result = await handlePostNota({ qrUrl: SP_QR_URL, html: fixtureHtml }, client)
     expect(result.status).toBe('ja_existe')
   })
 })
