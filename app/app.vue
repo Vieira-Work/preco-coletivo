@@ -13,6 +13,6 @@
 </template>
 <script setup lang="ts">
 const route = useRoute()
-useHead({ htmlAttrs: { lang: 'pt-BR' }, title: 'Preço Coletivo | Cada nota conta', meta: [{ name: 'description', content: 'Contribua com notas fiscais de São Paulo e consulte o histórico de preços. Sem cadastro, com o CPF preservado.' }] })
+useHead({ htmlAttrs: { lang: 'pt-BR' }, title: 'Preço Coletivo | Cada nota conta', meta: [{ name: 'description', content: 'Contribua com notas fiscais de São Paulo e do Rio de Janeiro e consulte o histórico de preços. Sem cadastro, com o CPF preservado.' }] })
 </script>
 <style src="~/assets/css/main.css"></style>

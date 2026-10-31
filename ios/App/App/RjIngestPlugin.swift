@@ -16,7 +16,7 @@ public class RjIngestPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "fetchNota", returnType: CAPPluginReturnPromise)
     ]
 
-    private var webView: WKWebView?
+    private var hiddenWebView: WKWebView?
     private var navDelegate: FetchNavDelegate?
 
     @objc func fetchNota(_ call: CAPPluginCall) {
@@ -31,13 +31,13 @@ public class RjIngestPlugin: CAPPlugin, CAPBridgedPlugin {
             let wv = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
             wv.alpha = 0.02  // escondido, mas na hierarquia (evita throttling)
             let del = FetchNavDelegate(call: call) { [weak self] in
-                self?.webView?.removeFromSuperview()
-                self?.webView = nil
+                self?.hiddenWebView?.removeFromSuperview()
+                self?.hiddenWebView = nil
                 self?.navDelegate = nil
             }
             wv.navigationDelegate = del
             self.bridge?.viewController?.view.addSubview(wv)
-            self.webView = wv
+            self.hiddenWebView = wv
             self.navDelegate = del
             wv.load(URLRequest(url: url))
 

@@ -34,7 +34,7 @@
       </div>
 
       <section class="explore-results" aria-labelledby="results-title">
-        <div class="explore-results-heading"><h2 id="results-title">{{ searched ? 'Os registros encontrados' : 'Sua próxima descoberta' }}</h2><p>{{ selectedCity || 'Todos os municípios de São Paulo' }}</p></div>
+        <div class="explore-results-heading"><h2 id="results-title">{{ searched ? 'Os registros encontrados' : 'Sua próxima descoberta' }}</h2><p>{{ selectedCity || 'Todos os municípios com registros' }}</p></div>
         <div class="city-filter"><label for="cityFilter">Filtrar por município</label><div class="city-filter-row"><select id="cityFilter" v-model="selectedCity"><option value="">Todos os municípios</option><option v-if="selectedCity && !municipalities.includes(selectedCity)" :value="selectedCity">{{ selectedCity }}</option><option v-for="city in municipalities" :key="city" :value="city">{{ city }}</option></select><button v-if="selectedCity" class="clear-filter" @click="selectedCity = ''">Limpar</button></div></div>
 
         <div v-if="!searched" class="explore-empty"><span class="empty-symbol" aria-hidden="true"><span></span><span></span><span></span></span><h3>Uma busca. Muitas histórias.</h3><p>Digite um produto para encontrar preços registrados, explorar os municípios e acompanhar a evolução em cada loja.</p><p class="small-note">Sem conta, sem cadastro. Só informação compartilhada.</p></div>
@@ -58,7 +58,9 @@
 <script setup lang="ts">
 import { formatBRL, formatDate } from '#shared/buscar/format'
 import { cityCounts, cityKey, chronological, type PrecoResultado } from '#shared/buscar/exploration'
-useHead({ title: 'Explore os preços em São Paulo | Preço Coletivo' })
+useHead({ title: 'Explore os preços | Preço Coletivo' })
+// Base da API: relativa no site; a URL hospedada quando rodando no app.
+const apiBase = useRuntimeConfig().public.apiBase
 const query = ref('')
 const lastQuery = ref('')
 const loading = ref(false)
@@ -79,7 +81,7 @@ async function search() {
   if (!term || loading.value) return
   error.value = ''; loading.value = true
   try {
-    const data = await $fetch<PrecoResultado[]>('/api/precos', { query: { q: term } })
+    const data = await $fetch<PrecoResultado[]>(`${apiBase}/api/precos`, { query: { q: term } })
     results.value = data.map(item => ({ ...item, historico: chronological(item.historico).reverse() }))
     selectedCity.value = ''; lastQuery.value = term; searched.value = true
     mobileView.value = 'list'

@@ -45,3 +45,9 @@ Cobrem: repositório (insert/dedup/CPF), rota POST /api/notas e busca de preços
 ## Segurança
 
 Uma service key do Supabase local de desenvolvimento foi acidentalmente comitada no início do histórico do git e removida posteriormente. Se este repositório for publicado em algum remote, **rotacione a chave antes do push** (Dashboard Supabase → Project Settings → API → Regenerate).
+
+### NFC-e do Rio de Janeiro
+
+O envio aceita o QR code original de `consultadfe.fazenda.rj.gov.br/consultaNFCe/QRCode?p=...`, além de SP. O endereço de resultado com `cid=1` depende da sessão e não substitui o QR code. A consulta preserva cookies em redirecionamentos no mesmo portal.
+
+O parser comum foi validado com o HTML real de uma nota do RJ, incluindo o seletor de data desse portal. O acesso com Chrome visível em sessão nova funcionou; fetch e Chrome headless receberam bloqueio. A consulta do app ainda usa fetch. Na verificação local, a SEFAZ-RJ retornou bloqueio por IP com HTTP 200, agora identificado explicitamente pelo app. O mapa continua cobrindo apenas SP; a lista consulta os registros de ambos os estados.

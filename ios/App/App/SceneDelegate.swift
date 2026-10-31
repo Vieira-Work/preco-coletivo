@@ -1,6 +1,15 @@
 import UIKit
 import Capacitor
 
+/// Bridge VC que registra o plugin RjIngest manualmente. A autodescoberta do
+/// Capacitor (autoRegisterPlugins) não encontra o `RjIngestPlugin` compilado no
+/// target App neste setup SPM, então o registramos explicitamente aqui.
+class MainBridgeViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(RjIngestPlugin())
+    }
+}
+
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
@@ -8,7 +17,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = CAPBridgeViewController()
+        window?.rootViewController = MainBridgeViewController()
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
