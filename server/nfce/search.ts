@@ -12,12 +12,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
-export interface PrecoResultado {
-  descricao: string
-  estabelecimentoRazaoSocial: string
-  municipio: string
-  historico: { data: string; valorUnitario: number }[]
-}
+import type { PrecoResultado } from '../../shared/buscar/exploration'
+export type { PrecoResultado } from '../../shared/buscar/exploration'
 
 // ── searchPrecos ───────────────────────────────────────────────────────────────
 
@@ -51,7 +47,8 @@ export async function searchPrecos(
       estabelecimento_id,
       estabelecimento:estabelecimento_id (
         razao_social,
-        municipio
+        municipio,
+        uf
       )
     `,
     )
@@ -74,7 +71,7 @@ export async function searchPrecos(
   const groups = new Map<string, PrecoResultado>()
 
   for (const row of data) {
-    const est = row.estabelecimento as { razao_social: string; municipio: string } | null
+    const est = row.estabelecimento as { razao_social: string; municipio: string; uf: string } | null
     const razaoSocial = est?.razao_social ?? ''
     const municipio = est?.municipio ?? ''
     const estabelecimentoId = (row.estabelecimento_id as string) ?? ''
@@ -86,6 +83,7 @@ export async function searchPrecos(
         descricao: row.descricao as string,
         estabelecimentoRazaoSocial: razaoSocial,
         municipio,
+        uf: est?.uf ?? '',
         historico: [],
       }
       groups.set(key, group)

@@ -11,6 +11,7 @@ export default defineNuxtConfig({
       // aponta para a API hospedada (NUXT_PUBLIC_API_BASE); no simulador iOS,
       // http://localhost:3000 alcança o `npm run dev` do Mac.
       apiBase: '',
+      appBuild: process.env.NUXT_APP_BUILD === 'true',
     },
   },
 })

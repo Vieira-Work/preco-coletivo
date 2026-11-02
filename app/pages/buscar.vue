@@ -1,8 +1,8 @@
 <template>
-  <main class="search-page exploration-page wrap">
+  <main id="main-content" class="search-page exploration-page wrap">
     <section class="explore-intro">
-      <div><p class="eyebrow">Cada nota desenha essa história</p><h1>Os preços têm história.<br>Explore a sua região.</h1></div>
-      <p>Encontre registros de compras reais e veja como os preços mudaram em cada estabelecimento.</p>
+      <div><p class="eyebrow">O próximo item da sua lista</p><h1>Antes de comprar,<br>consulte.</h1></div>
+      <p>Preços de compras reais, compartilhados por todos. Explore sua região e acompanhe o histórico de cada loja.</p>
     </section>
 
     <form class="search-form explore-search" role="search" @submit.prevent="search">
@@ -18,19 +18,21 @@
     <p v-else-if="error" class="msg msg-error" role="alert">{{ error }}</p>
 
     <section v-if="searched" class="explore-summary" aria-label="Resumo dos resultados" aria-live="polite">
-      <div><strong>{{ results.length }}</strong><span>{{ results.length === 1 ? 'produto por loja' : 'produtos por loja' }}</span></div>
+      <div><strong>{{ stateResults.length }}</strong><span>{{ stateResults.length === 1 ? 'produto por loja' : 'produtos por loja' }}</span></div>
       <div><strong>{{ observationCount }}</strong><span>{{ observationCount === 1 ? 'compra registrada' : 'compras registradas' }}</span></div>
       <div><strong>{{ municipalities.length }}</strong><span>{{ municipalities.length === 1 ? 'município informado' : 'municípios informados' }}</span></div>
       <p>Resultados para <strong>“{{ lastQuery }}”</strong><br>Preços históricos, compartilhados pela comunidade.</p>
     </section>
 
+    <div class="city-filter"><label for="stateFilter">Estado</label><select id="stateFilter" v-model="selectedState" @change="userPickedState = true"><option v-for="estado in ESTADOS" :key="estado.sigla" :value="estado.sigla">{{ estado.nome }}</option></select></div>
+
     <div class="mobile-view-switch" role="group" aria-label="Visualização dos resultados"><button :aria-pressed="mobileView === 'map'" @click="mobileView = 'map'">Mapa do estado</button><button :aria-pressed="mobileView === 'list'" @click="mobileView = 'list'">Lista e gráficos{{ searched ? ` (${visibleResults.length})` : '' }}</button></div>
 
     <div class="explore-layout" :class="`mobile-show-${mobileView}`">
       <div class="explore-map-column">
-        <ClientOnly><PriceMap :counts="counts" :selected="selectedCity" :has-searched="searched" @select="selectCity" /><template #fallback><div class="map-placeholder" role="status">Preparando mapa de São Paulo…</div></template></ClientOnly>
+        <ClientOnly><PriceMap :uf="selectedState" :counts="counts" :selected="selectedCity" :has-searched="searched" @select="selectCity" /><template #fallback><div class="map-placeholder" role="status">Preparando mapa de {{ stateName }}…</div></template></ClientOnly>
         <div v-if="selectedCity" class="map-selection" role="status"><p><strong>{{ selectedCity }}</strong><span>{{ visibleResults.length }} {{ visibleResults.length === 1 ? 'resultado nesta busca' : 'resultados nesta busca' }}</span></p><button @click="mobileView = 'list'">Ver registros →</button></div>
-        <div class="map-context"><span aria-hidden="true">↗</span><p><strong>O mapa cresce com a gente.</strong> Municípios claros ainda não têm registros nesta busca. Sua próxima nota pode começar uma nova história.</p><NuxtLink to="/#contribuir">Contribuir com uma nota</NuxtLink></div>
+        <div class="map-context"><span aria-hidden="true">↗</span><p><strong>O mapa cresce com a gente.</strong> Municípios claros ainda não têm registros nesta busca. Sua próxima nota pode começar uma nova história.</p><NuxtLink :to="isNative ? '/' : '/#aplicativo'">{{ isNative ? 'Contribuir com uma nota' : 'Conheça o app para contribuir' }}</NuxtLink></div>
       </div>
 
       <section class="explore-results" aria-labelledby="results-title">
@@ -38,11 +40,11 @@
         <div class="city-filter"><label for="cityFilter">Filtrar por município</label><div class="city-filter-row"><select id="cityFilter" v-model="selectedCity"><option value="">Todos os municípios</option><option v-if="selectedCity && !municipalities.includes(selectedCity)" :value="selectedCity">{{ selectedCity }}</option><option v-for="city in municipalities" :key="city" :value="city">{{ city }}</option></select><button v-if="selectedCity" class="clear-filter" @click="selectedCity = ''">Limpar</button></div></div>
 
         <div v-if="!searched" class="explore-empty"><span class="empty-symbol" aria-hidden="true"><span></span><span></span><span></span></span><h3>Uma busca. Muitas histórias.</h3><p>Digite um produto para encontrar preços registrados, explorar os municípios e acompanhar a evolução em cada loja.</p><p class="small-note">Sem conta, sem cadastro. Só informação compartilhada.</p></div>
-        <div v-else-if="visibleResults.length === 0" class="explore-empty" role="status"><h3>{{ selectedCity ? `Ainda sem registros em ${selectedCity}.` : `Ainda não encontramos “${lastQuery}”.` }}</h3><p>{{ selectedCity ? 'Escolha outro município ou remova o filtro para ver todos os resultados.' : 'Tente uma palavra mais curta ou outro nome para o produto.' }}</p><button v-if="selectedCity" class="button button-secondary" @click="selectedCity = ''">Ver todos os municípios</button><NuxtLink v-else class="button button-secondary" to="/#contribuir">Contribuir com uma nota ↗</NuxtLink></div>
+        <div v-else-if="visibleResults.length === 0" class="explore-empty" role="status"><h3>{{ selectedCity ? `Ainda sem registros em ${selectedCity}.` : `Ainda não encontramos “${lastQuery}”.` }}</h3><p>{{ selectedCity ? 'Escolha outro município ou remova o filtro para ver todos os resultados.' : 'Tente uma palavra mais curta ou outro nome para o produto.' }}</p><button v-if="selectedCity" class="button button-secondary" @click="selectedCity = ''">Ver todos os municípios</button><NuxtLink v-else class="button button-secondary" :to="isNative ? '/' : '/#aplicativo'">{{ isNative ? 'Contribuir com uma nota ↗' : 'Conheça o aplicativo ↗' }}</NuxtLink></div>
 
         <div v-else class="explore-cards">
           <article v-for="(item, idx) in visibleResults" :key="`${lastQuery}-${item.municipio}-${item.estabelecimentoRazaoSocial}-${item.descricao}-${idx}`" class="price-card">
-            <div class="result-location"><span>{{ item.municipio || 'Município não informado' }}</span><button v-if="item.municipio" type="button" @click="showOnMap(item.municipio)">Ver no mapa ↗</button></div>
+            <div class="result-location"><span>{{ item.municipio || 'Município não informado' }} · {{ item.uf }}</span><button v-if="item.municipio" type="button" @click="showOnMap(item.municipio)">Ver no mapa ↗</button></div>
             <h3 class="product-name">{{ item.descricao }}</h3><p class="store-name">{{ item.estabelecimentoRazaoSocial }}</p>
             <div v-if="item.historico.length" class="latest-price"><div><small>Último preço · valor unitário</small><strong>{{ formatBRL(item.historico[0]!.valorUnitario) }}</strong></div><time :datetime="item.historico[0]!.data">{{ formatDate(item.historico[0]!.data) }}</time></div>
             <ClientOnly><PriceHistory :history="item.historico" :product="item.descricao" /><template #fallback><p class="chart-note">Preparando histórico de preços…</p></template></ClientOnly>
@@ -57,9 +59,11 @@
 
 <script setup lang="ts">
 import { formatBRL, formatDate } from '#shared/buscar/format'
-import { cityCounts, cityKey, chronological, type PrecoResultado } from '#shared/buscar/exploration'
+import { cityCounts, cityKey, chronological, resultsForState, type PrecoResultado } from '#shared/buscar/exploration'
+import { ESTADOS, estadoPorSigla, nomeDoEstado } from '#shared/buscar/estados'
 useHead({ title: 'Explore os preços | Preço Coletivo' })
 // Base da API: relativa no site; a URL hospedada quando rodando no app.
+const isNative = useNativeApp()
 const apiBase = useRuntimeConfig().public.apiBase
 const query = ref('')
 const lastQuery = ref('')
@@ -68,11 +72,16 @@ const searched = ref(false)
 const error = ref('')
 const results = ref<PrecoResultado[]>([])
 const selectedCity = ref('')
+const selectedState = ref('SP')
+const userPickedState = ref(false)
+const stateName = computed(() => nomeDoEstado(selectedState.value))
+const stateResults = computed(() => resultsForState(results.value, selectedState.value))
+watch(selectedState, () => { selectedCity.value = '' })
 const mobileView = ref<'map' | 'list'>('map')
-const counts = computed(() => cityCounts(results.value))
-const municipalities = computed(() => [...new Set(results.value.map(item => item.municipio).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')))
-const observationCount = computed(() => results.value.reduce((sum, item) => sum + item.historico.length, 0))
-const visibleResults = computed(() => selectedCity.value ? results.value.filter(item => cityKey(item.municipio) === cityKey(selectedCity.value)) : results.value)
+const counts = computed(() => cityCounts(stateResults.value))
+const municipalities = computed(() => [...new Set(stateResults.value.map(item => item.municipio).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')))
+const observationCount = computed(() => stateResults.value.reduce((sum, item) => sum + item.historico.length, 0))
+const visibleResults = computed(() => selectedCity.value ? stateResults.value.filter(item => cityKey(item.municipio) === cityKey(selectedCity.value)) : stateResults.value)
 function selectCity(city: string) { selectedCity.value = city }
 function showOnMap(city: string) { selectedCity.value = city; mobileView.value = 'map'; document.querySelector('.explore-layout')?.scrollIntoView({ block: 'start', behavior: 'instant' }) }
 function searchFor(term: string) { query.value = term; search() }
@@ -83,8 +92,30 @@ async function search() {
   try {
     const data = await $fetch<PrecoResultado[]>(`${apiBase}/api/precos`, { query: { q: term } })
     results.value = data.map(item => ({ ...item, historico: chronological(item.historico).reverse() }))
+    const comDados = data.find(item => estadoPorSigla(item.uf))
+    if (comDados && !data.some(item => item.uf === selectedState.value)) selectedState.value = comDados.uf
     selectedCity.value = ''; lastQuery.value = term; searched.value = true
     mobileView.value = 'list'
   } catch { error.value = 'Não foi possível consultar os preços. Seus resultados anteriores continuam disponíveis. Tente novamente em instantes.' } finally { loading.value = false }
 }
+
+// Já entrega o estado onde o usuário está: pede a localização e descobre a UF
+// por geocodificação reversa (OSM/Nominatim). Em qualquer falha ou recusa,
+// mantém o padrão em silêncio. Não sobrescreve se o usuário já escolheu no seletor.
+async function detectState() {
+  if (!import.meta.client || !navigator.geolocation) return
+  const position = await new Promise<GeolocationPosition | null>(resolve =>
+    navigator.geolocation.getCurrentPosition(p => resolve(p), () => resolve(null), { timeout: 8000, maximumAge: 600000 }),
+  )
+  if (!position || userPickedState.value) return
+  try {
+    const { latitude, longitude } = position.coords
+    const data = await $fetch<{ address?: Record<string, string> }>('https://nominatim.openstreetmap.org/reverse', {
+      query: { lat: latitude, lon: longitude, format: 'json', 'accept-language': 'pt-BR', zoom: 5 },
+    })
+    const sigla = data.address?.['ISO3166-2-lvl4']?.replace('BR-', '') ?? ''
+    if (!userPickedState.value && estadoPorSigla(sigla)) selectedState.value = sigla
+  } catch { /* mantém o padrão */ }
+}
+onMounted(detectState)
 </script>

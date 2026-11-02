@@ -32,6 +32,10 @@ export interface PostNotaResponse {
   motivo?: string
 }
 
+// Notas reais ficam bem abaixo disso; o teto limita abuso/DoS por HTML gigante
+// numa função serverless.
+export const MAX_HTML_LENGTH = 2_000_000
+
 // ── Core logic (exported for unit-testing without h3 context) ─────────────────
 
 /**
@@ -44,6 +48,12 @@ export async function handlePostNota(
   client: SupabaseClient,
 ): Promise<PostNotaResponse> {
   const { qrUrl } = body
+
+  // ── 0. Guard de tamanho ───────────────────────────────────────────────────
+  // Checado antes de qualquer parse ou chamada ao banco.
+  if (typeof body.html === 'string' && body.html.length > MAX_HTML_LENGTH) {
+    return { status: 'rejeitada', motivo: 'Conteúdo da nota grande demais.' }
+  }
 
   // ── 1. Validate URL shape & extract the p param ───────────────────────────
   if (typeof qrUrl !== 'string' || !qrUrl) {

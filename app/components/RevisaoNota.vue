@@ -32,7 +32,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import type { NfceData } from '../../shared/nfce/parse'
+import type { NfceData } from '#shared/nfce/parse'
 
 const props = defineProps<{ data: NfceData }>()
 const emit = defineEmits<{ compartilhar: [itensExcluidos: number[]] }>()

@@ -7,6 +7,7 @@ export interface PrecoResultado {
   descricao: string
   estabelecimentoRazaoSocial: string
   municipio: string
+  uf: string
   historico: HistoricoPoint[]
 }
 
@@ -32,4 +33,8 @@ export function priceChange(points: HistoricoPoint[]): number | null {
   const sorted = chronological(points)
   if (sorted.length < 2 || sorted[0]!.valorUnitario <= 0) return null
   return ((sorted.at(-1)!.valorUnitario / sorted[0]!.valorUnitario) - 1) * 100
+}
+
+export function resultsForState(results: PrecoResultado[], uf: string): PrecoResultado[] {
+  return results.filter(result => result.uf === uf)
 }
