@@ -102,14 +102,35 @@ async function search() {
 // Já entrega o estado onde o usuário está: pede a localização e descobre a UF
 // por geocodificação reversa (OSM/Nominatim). Em qualquer falha ou recusa,
 // mantém o padrão em silêncio. Não sobrescreve se o usuário já escolheu no seletor.
-async function detectState() {
-  if (!import.meta.client || !navigator.geolocation) return
-  const position = await new Promise<GeolocationPosition | null>(resolve =>
-    navigator.geolocation.getCurrentPosition(p => resolve(p), () => resolve(null), { timeout: 8000, maximumAge: 600000 }),
+// Coordenadas: no app nativo usa o plugin Capacitor (pede permissão e lê via
+// APIs nativas, mais confiável que navigator.geolocation na WebView); no site
+// usa a API do navegador. Qualquer falha/recusa resolve em null.
+async function getCoords(): Promise<{ latitude: number; longitude: number } | null> {
+  if (isNative) {
+    try {
+      const { Geolocation } = await import('@capacitor/geolocation')
+      const perm = await Geolocation.requestPermissions()
+      if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') return null
+      const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 })
+      return { latitude: pos.coords.latitude, longitude: pos.coords.longitude }
+    } catch { return null }
+  }
+  if (!navigator.geolocation) return null
+  return new Promise(resolve =>
+    navigator.geolocation.getCurrentPosition(
+      p => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
+      () => resolve(null),
+      { timeout: 8000, maximumAge: 600000 },
+    ),
   )
-  if (!position || userPickedState.value) return
+}
+
+async function detectState() {
+  if (!import.meta.client) return
+  const coords = await getCoords()
+  if (!coords || userPickedState.value) return
   try {
-    const { latitude, longitude } = position.coords
+    const { latitude, longitude } = coords
     const data = await $fetch<{ address?: Record<string, string> }>('https://nominatim.openstreetmap.org/reverse', {
       query: { lat: latitude, lon: longitude, format: 'json', 'accept-language': 'pt-BR', zoom: 5 },
     })

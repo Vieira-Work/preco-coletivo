@@ -17,6 +17,7 @@ import { useQrScanner } from '~/composables/useQrScanner'
 import { useNotaIngest, type IngestResult } from '~/composables/useNotaIngest'
 import { statusToMessage } from '#shared/notas/statusMessage'
 import type { NotaApiResponse } from '#shared/notas/statusMessage'
+const isNative = useNativeApp()
 const scanner = useQrScanner()
 const { ingest } = useNotaIngest()
 // Base da API: relativa no site; a URL hospedada quando rodando no app.
@@ -73,7 +74,14 @@ async function startScanner() {
   if (!videoEl.value || startingCamera.value) return
   resultMessage.value = ''
   startingCamera.value = true
-  try { await scanner.start(videoEl.value, submitUrl) } finally { startingCamera.value = false }
+  try {
+    // No app nativo (Android/iOS), dispara o prompt de permissão de câmera do SO
+    // antes do getUserMedia da WebView. No site, o próprio navegador pede.
+    if (isNative) {
+      try { const { Camera } = await import('@capacitor/camera'); await Camera.requestPermissions({ permissions: ['camera'] }) } catch { /* segue; o scanner reporta erro se faltar */ }
+    }
+    await scanner.start(videoEl.value, submitUrl)
+  } finally { startingCamera.value = false }
 }
 function stopScanner() { scanner.stop() }
 onUnmounted(stopScanner)
