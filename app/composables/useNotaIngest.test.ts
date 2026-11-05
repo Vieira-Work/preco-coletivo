@@ -18,6 +18,12 @@ const rjHtml = spHtml
   .replace(/3526 1003 8437 8500 0233 6520 2000 0916 5410 0171 8311|35261003843785000233652020000916541001718311/g, rjChave)
   .replace(/\bSP\b/g, 'RJ')
 
+const peChave = '26261003843785000233652020000916541001718311'
+const peQrUrl = `https://nfce.sefaz.pe.gov.br/nfce-web/consultarNFCe?p=${peChave}|2|1|2|h`
+const peHtml = spHtml
+  .replace(/3526 1003 8437 8500 0233 6520 2000 0916 5410 0171 8311|35261003843785000233652020000916541001718311/g, peChave)
+  .replace(/\bSP\b/g, 'PE')
+
 beforeEach(() => vi.resetAllMocks())
 
 describe('useNotaIngest', () => {
@@ -43,6 +49,15 @@ describe('useNotaIngest', () => {
       data: { estabelecimento: { uf: 'SP' } },
     })
     expect(RjIngest.fetchNota).toHaveBeenCalledWith({ qrUrl: spQrUrl })
+  })
+
+  it('PE: estado derivado da chave (padrão nacional), não só SP/RJ', async () => {
+    vi.mocked(RjIngest.fetchNota).mockResolvedValue({ html: peHtml })
+    const r = await ingest(peQrUrl)
+    expect(r).toMatchObject({
+      uf: 'PE', qrUrl: peQrUrl, html: peHtml,
+      data: { estabelecimento: { uf: 'PE' }, chaveAcesso: peChave },
+    })
   })
 
   it('propaga erro quando parseNfcePage lança no html do plugin', async () => {

@@ -6,13 +6,12 @@
  *
  * O cliente (WebView do app) sempre envia o `html` da nota; o servidor não
  * consulta a Sefaz. Checks (cheapest-first):
- *   1. extractQrParam     — validates URL format / SP/RJ hostname / path
+ *   1. extractQrParam     — valida o formato da URL (host .gov.br, param `p`)
  *   2. parseChaveFromQrParam — extracts and validates the 44-digit chave
- *   3. matchesQrState         — rejects mismatched states BEFORE any DB call
- *   4. notaExists         — short-circuits to 'ja_existe' (1 DB read, no write)
- *   5. html obrigatório   — rejeita se ausente; re-parseia o HTML do cliente
- *   6. parseNfcePage      — parses HTML
- *   7. saveNota           — writes to DB
+ *   3. notaExists         — short-circuits to 'ja_existe' (1 DB read, no write)
+ *   4. html obrigatório   — rejeita se ausente; re-parseia o HTML do cliente
+ *   5. parseNfcePage      — parses HTML; UF do HTML deve bater com a da chave
+ *   6. saveNota           — writes to DB
  *
  * The service-role Supabase client is constructed server-side from runtime env.
  * It is never sent to the browser.
@@ -20,7 +19,7 @@
 
 import { defineEventHandler, readBody, createError } from 'h3'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { extractQrParam, parseChaveFromQrParam, matchesQrState } from '../../shared/nfce/chave.js'
+import { extractQrParam, parseChaveFromQrParam, ufSiglaFromChave } from '../../shared/nfce/chave.js'
 import { parseNfcePage } from '../../shared/nfce/parse.js'
 import { notaExists, saveNota } from '../nfce/repository.js'
 import { filterItens } from '../nfce/selecao.js'
@@ -64,7 +63,7 @@ export async function handlePostNota(
   if (!p) {
     return {
       status: 'rejeitada',
-      motivo: 'URL não reconhecida como QR code NFC-e de São Paulo ou do Rio de Janeiro.',
+      motivo: 'URL não reconhecida como QR code de NFC-e.',
     }
   }
 
@@ -79,21 +78,12 @@ export async function handlePostNota(
     }
   }
 
-  // ── 3. Reject mismatched states (cheapest network guard) ───────────────────────
-  if (!matchesQrState(qrUrl, chave)) {
-    return {
-      status: 'rejeitada',
-      motivo:
-        'A chave da nota não corresponde ao estado do portal de São Paulo ou do Rio de Janeiro.',
-    }
-  }
-
-  // ── 4. Short-circuit if already in DB (1 read, no write, no network) ──────
+  // ── 3. Short-circuit if already in DB (1 read, no write, no network) ──────
   if (await notaExists(client, chave)) {
     return { status: 'ja_existe' }
   }
 
-  // ── 5. Obtain the Sefaz page HTML ─────────────────────────────────────────
+  // ── 4. Obtain the Sefaz page HTML ─────────────────────────────────────────
   // O cliente (WebView do app) sempre pré-busca a página e envia o HTML. O
   // servidor nunca consulta a Sefaz — ele só re-parseia o HTML recebido.
   const html = typeof body.html === 'string' && body.html.trim() ? body.html : null
@@ -107,7 +97,7 @@ export async function handlePostNota(
     }
   }
 
-  // ── 6. Parse the HTML ─────────────────────────────────────────────────────
+  // ── 5. Parse the HTML ─────────────────────────────────────────────────────
   let data
   try {
     data = parseNfcePage(html)
@@ -118,11 +108,11 @@ export async function handlePostNota(
     }
   }
 
-  if (data.chaveAcesso !== chave || data.estabelecimento.uf !== (chave.startsWith('33') ? 'RJ' : 'SP')) {
+  if (data.chaveAcesso !== chave || data.estabelecimento.uf !== ufSiglaFromChave(chave)) {
     return { status: 'rejeitada', motivo: 'A nota retornada pela Sefaz não corresponde ao QR code enviado.' }
   }
 
-  // ── 7. Drop items the user chose not to share (Fluxo C) ───────────────────
+  // ── 6. Drop items the user chose not to share (Fluxo C) ───────────────────
   if (Array.isArray(body.itensExcluidos)) {
     data = filterItens(data, body.itensExcluidos)
     if (data.itens.length === 0) {
@@ -130,7 +120,7 @@ export async function handlePostNota(
     }
   }
 
-  // ── 8. Persist ────────────────────────────────────────────────────────────
+  // ── 7. Persist ────────────────────────────────────────────────────────────
   const inserted = await saveNota(client, data)
 
   return { status: inserted ? 'criada' : 'ja_existe' }

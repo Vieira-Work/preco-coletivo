@@ -22,8 +22,13 @@ describe('RJ ingestion route', () => {
     expect((await handlePostNota({ qrUrl: url, html: spHtml }, client)).motivo).toMatch(/não corresponde/)
     expect(saveNota).not.toHaveBeenCalled()
   })
-  it('rejects a state mismatched with the portal before database calls', async () => {
-    expect((await handlePostNota({ qrUrl: url.replace(chave, '35' + chave.slice(2)) }, client)).status).toBe('rejeitada')
-    expect(notaExists).not.toHaveBeenCalled()
+  it('ingests a note from any state (PE) via the national pattern and persists its state', async () => {
+    const peChave = '26' + chave.slice(2)
+    const peUrl = `https://nfce.sefaz.pe.gov.br/nfce-web/consultarNFCe?p=${peChave}|2|1|2|hash`
+    const html = spHtml.replace(/3526 1003 8437 8500 0233 6520 2000 0916 5410 0171 8311|35261003843785000233652020000916541001718311/g, peChave)
+      .replace(/\bSP\b/g, 'PE')
+    vi.mocked(saveNota).mockResolvedValue(true)
+    expect(await handlePostNota({ qrUrl: peUrl, html }, client)).toEqual({ status: 'criada' })
+    expect(saveNota).toHaveBeenCalledWith(client, expect.objectContaining({ chaveAcesso: peChave, estabelecimento: expect.objectContaining({ uf: 'PE' }) }))
   })
 })

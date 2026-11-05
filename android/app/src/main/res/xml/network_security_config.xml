@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Vários portais de NFC-e da SEFAZ (ex.: PE em http://nfce.sefaz.pe.gov.br)
+  servem a página de consulta em HTTP. A partir do Android 9 (API 28) o
+  cleartext é bloqueado por padrão, o que impediria a WebView de carregar
+  essas páginas. Aqui liberamos cleartext APENAS para domínios oficiais
+  .gov.br — genérico para qualquer estado, sem abrir HTTP para o resto da
+  internet. O tráfego padrão do app (API hospedada) continua exigindo HTTPS.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">gov.br</domain>
+    </domain-config>
+</network-security-config>

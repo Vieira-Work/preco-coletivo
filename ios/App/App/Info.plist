@@ -10,6 +10,12 @@
 		     http://localhost:3000). Produção usa a API hospedada via HTTPS. -->
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
+		<!-- Libera HTTP apenas para o conteúdo carregado em WebView (WKWebView).
+		     Vários portais de NFC-e da SEFAZ (ex.: PE) servem a página de
+		     consulta em http://. As chamadas de rede do próprio app (API)
+		     continuam exigindo HTTPS. -->
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>A câmera é usada para escanear o QR code da sua nota fiscal.</string>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { extractQrParam, parseChaveFromQrParam, ufFromChave, isSaoPaulo } from './chave'
+import { extractQrParam, parseChaveFromQrParam, ufFromChave, ufSiglaFromChave, isSaoPaulo } from './chave'
 
 const REAL_URL =
   'https://www.nfce.fazenda.sp.gov.br/NFCeConsultaPublica/Paginas/ConsultaQRCode.aspx?p=35261003843785000233652020000916541001718311|2|1|1|2fb2370b95c094080d4f136e75ac15265de65231'
@@ -9,12 +9,28 @@ const REAL_P =
 
 const CHAVE = '35261003843785000233652020000916541001718311'
 
+// Pernambuco (código 26): mesma página padrão da SEFAZ, host próprio.
+const PE_P = '26261003843785000233652020000916541001718311|2|1|1|abc'
+const PE_URL = 'https://nfce.sefaz.pe.gov.br/nfce-web/consultarNFCe?p=' + PE_P
+
 describe('extractQrParam', () => {
   it('returns the p value for a real SP consult URL', () => {
     expect(extractQrParam(REAL_URL)).toBe(REAL_P)
   })
 
-  it('returns null when host is not nfce.fazenda.sp.gov.br', () => {
+  it('accepts an NFC-e consult URL from any state on a .gov.br host (e.g. PE)', () => {
+    expect(extractQrParam(PE_URL)).toBe(PE_P)
+  })
+
+  it('accepts a real captured PE QR URL (http + percent-encoded p)', () => {
+    const real =
+      'http://nfce.sefaz.pe.gov.br/nfce-web/consultarNFCe?p=26261151632927000185650020002497901002497919%7C2%7C1%7C1%7C4281DF6F54F9EE07A6DBA41F488E532691336AAC'
+    const p = extractQrParam(real)
+    expect(p).toBe('26261151632927000185650020002497901002497919|2|1|1|4281DF6F54F9EE07A6DBA41F488E532691336AAC')
+    expect(ufSiglaFromChave(parseChaveFromQrParam(p!))).toBe('PE')
+  })
+
+  it('returns null when host is not a .gov.br domain', () => {
     expect(extractQrParam('https://www.example.com/page?p=' + REAL_P)).toBeNull()
   })
 
@@ -26,10 +42,10 @@ describe('extractQrParam', () => {
     ).toBeNull()
   })
 
-  it('returns null when host matches but path is wrong', () => {
+  it('accepts any path on a .gov.br host (path is no longer state-specific)', () => {
     expect(
       extractQrParam('https://nfce.fazenda.sp.gov.br/totally-other-path?p=' + REAL_P),
-    ).toBeNull()
+    ).toBe(REAL_P)
   })
 
   it('handles a percent-encoded URL and decodes the p value', () => {
@@ -55,6 +71,18 @@ describe('parseChaveFromQrParam', () => {
 describe('ufFromChave', () => {
   it('returns the first 2 characters of the key', () => {
     expect(ufFromChave(CHAVE)).toBe('35')
+  })
+})
+
+describe('ufSiglaFromChave', () => {
+  it('maps the UF code to its sigla', () => {
+    expect(ufSiglaFromChave(CHAVE)).toBe('SP')
+    expect(ufSiglaFromChave('33' + CHAVE.slice(2))).toBe('RJ')
+    expect(ufSiglaFromChave('26' + CHAVE.slice(2))).toBe('PE')
+  })
+
+  it('falls back to the raw code for an unknown UF', () => {
+    expect(ufSiglaFromChave('99' + CHAVE.slice(2))).toBe('99')
   })
 })
 
