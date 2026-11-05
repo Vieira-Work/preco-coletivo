@@ -6,15 +6,16 @@
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-		<!-- Permite HTTP em loopback/rede local (ex.: o dev server em
-		     http://localhost:3000). Produção usa a API hospedada via HTTPS. -->
-		<key>NSAllowsLocalNetworking</key>
+		<!-- Vários portais de NFC-e da SEFAZ servem a consulta em http:// (ex.:
+		     PE: http://nfce.sefaz.pe.gov.br, que redireciona p/ https porta 444).
+		     Liberamos HTTP tanto para a WebView quanto para a busca nativa do XML
+		     (URLSession), ambas pelo IP do aparelho. A API do app é HTTPS; este
+		     é um app de teste sideloaded. -->
+		<key>NSAllowsArbitraryLoads</key>
 		<true/>
-		<!-- Libera HTTP apenas para o conteúdo carregado em WebView (WKWebView).
-		     Vários portais de NFC-e da SEFAZ (ex.: PE) servem a página de
-		     consulta em http://. As chamadas de rede do próprio app (API)
-		     continuam exigindo HTTPS. -->
 		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>

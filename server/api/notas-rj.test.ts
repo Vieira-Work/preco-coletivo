@@ -31,4 +31,15 @@ describe('RJ ingestion route', () => {
     expect(await handlePostNota({ qrUrl: peUrl, html }, client)).toEqual({ status: 'criada' })
     expect(saveNota).toHaveBeenCalledWith(client, expect.objectContaining({ chaveAcesso: peChave, estabelecimento: expect.objectContaining({ uf: 'PE' }) }))
   })
+  it('ingests the real PE note (canonical NF-e XML, not HTML)', async () => {
+    const peChave = '26261151632927000185650020002497901002497919'
+    const peUrl = `http://nfce.sefaz.pe.gov.br/nfce-web/consultarNFCe?p=${peChave}|2|1|1|4281DF6F54F9EE07A6DBA41F488E532691336AAC`
+    const xml = readFileSync(new URL(`../../spike/fixtures/${peChave}.xml`, import.meta.url), 'utf8')
+    vi.mocked(saveNota).mockResolvedValue(true)
+    expect(await handlePostNota({ qrUrl: peUrl, html: xml }, client)).toEqual({ status: 'criada' })
+    expect(saveNota).toHaveBeenCalledWith(client, expect.objectContaining({
+      chaveAcesso: peChave,
+      estabelecimento: expect.objectContaining({ uf: 'PE', cnpj: '51632927000185' }),
+    }))
+  })
 })

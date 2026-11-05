@@ -66,3 +66,47 @@ describe('parseNfcePage', () => {
     expect(() => parseNfcePage(truncated)).toThrow()
   })
 })
+
+// Pernambuco (e demais estados no SVRS) devolvem o XML canônico da NF-e com uma
+// folha XSL, não uma página HTML como SP/RJ. `parseNfcePage` detecta e despacha.
+const PE_XML = readFileSync(
+  join(import.meta.dirname, '../../spike/fixtures/26261151632927000185650020002497901002497919.xml'),
+  'utf8',
+)
+
+describe('parseNfcePage — XML da NF-e (PE)', () => {
+  it('extrai estabelecimento do XML', () => {
+    const r = parseNfcePage(PE_XML)
+    expect(r.estabelecimento.cnpj).toBe('51632927000185')
+    expect(r.estabelecimento.razaoSocial).toBe('PORTA LARGA COMERCIO DE ALIMENTOS L')
+    expect(r.estabelecimento.uf).toBe('PE')
+    expect(r.estabelecimento.municipio).toBe('JABOATAO DOS GUARARAPES')
+    expect(r.estabelecimento.endereco).toContain('AVENIDA ARMINDO MOURA')
+  })
+
+  it('extrai a chave de acesso do atributo Id', () => {
+    expect(parseNfcePage(PE_XML).chaveAcesso).toBe('26261151632927000185650020002497901002497919')
+  })
+
+  it('extrai os itens com decimais em ponto (não vírgula BR)', () => {
+    const r = parseNfcePage(PE_XML)
+    expect(r.itens).toHaveLength(7)
+    expect(r.itens[0]).toMatchObject({
+      descricao: 'PEDIGREE ADULT 100G',
+      quantidade: 1,
+      unidade: 'UN',
+      valorUnitario: 2.98,
+      valorTotal: 2.98,
+    })
+    // item fracionado (TOMATE KG): qtd 0.455 não pode virar 455
+    const tomate = r.itens.find((i) => i.descricao.includes('TOMATE'))
+    expect(tomate?.quantidade).toBeCloseTo(0.455)
+    expect(tomate?.valorUnitario).toBeCloseTo(9.98)
+  })
+
+  it('extrai valor total e data de emissão', () => {
+    const r = parseNfcePage(PE_XML)
+    expect(r.valorTotal).toBeCloseTo(23.99)
+    expect(r.dataEmissao).toBe('2026-11-05T12:45:11')
+  })
+})

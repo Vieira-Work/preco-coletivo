@@ -47,14 +47,23 @@ function parseBrDate(value: string): string {
 }
 
 /**
- * Parses a Sefaz NFC-e consult HTML page into a structured NfceData object.
+ * Parses a Sefaz NFC-e consult response into a structured NfceData object.
  * Throws Error if required fields cannot be found.
  *
- * Pure function: no network, no fs — the caller must provide the HTML string.
+ * Aceita as duas famílias de portal: a **página HTML** (SP, RJ) e o **XML
+ * canônico da NF-e** (PE e demais estados no SVRS, que servem o XML com uma
+ * folha XSL). Despacha pelo formato detectado.
+ *
+ * Pure function: no network, no fs — the caller must provide the content string.
  */
 export function parseNfcePage(html: string): NfceData {
   if (!html || html.trim().length === 0) {
     throw new Error('HTML vazio ou inválido')
+  }
+
+  // Família XML: documento da NF-e (começa com <?xml ou traz <nfeProc>/<infNFe>).
+  if (/^\s*<\?xml/i.test(html) || /<nfeProc[\s>]/i.test(html) || /<infNFe[\s>]/i.test(html)) {
+    return parseNfceXml(html)
   }
 
   const root = parseHtml(html)
@@ -232,6 +241,99 @@ export function parseNfcePage(html: string): NfceData {
   }
 
   // ── Assemble ───────────────────────────────────────────────────────────────
+
+  return {
+    chaveAcesso,
+    estabelecimento: { cnpj, razaoSocial, endereco, municipio, uf },
+    itens,
+    valorTotal,
+    dataEmissao,
+  }
+}
+
+/**
+ * Parses the canonical NF-e XML (schema `portalfiscal.inf.br/nfe`) into the same
+ * NfceData shape. Usado por estados que devolvem o XML na consulta (ex.: PE).
+ *
+ * Nota: o XML usa ponto como separador decimal ("0.455", "2.98") — diferente da
+ * página HTML (vírgula BR) —, então aqui usamos `Number()` direto.
+ *
+ * node-html-parser rebaixa os nomes das tags para minúsculo; por isso todas as
+ * consultas abaixo são em minúsculo (`infnfe`, `xprod`, `vuncom`, ...).
+ */
+function parseNfceXml(xml: string): NfceData {
+  const root = parseHtml(xml)
+
+  const inf = root.querySelector('infnfe')
+  if (!inf) {
+    throw new Error('XML da NF-e inválido: <infNFe> não encontrado')
+  }
+
+  // ── Chave de acesso: atributo Id = "NFe" + 44 dígitos ──────────────────────
+  const chaveAcesso = (inf.getAttribute('id') ?? '').replace(/^NFe/i, '')
+  if (!/^\d{44}$/.test(chaveAcesso)) {
+    throw new Error(`Chave de acesso inválida no XML: "${chaveAcesso}"`)
+  }
+
+  // ── Estabelecimento (emit) ──────────────────────────────────────────────────
+  const emit = inf.querySelector('emit')
+  if (!emit) {
+    throw new Error('XML da NF-e inválido: <emit> não encontrado')
+  }
+  const cnpj = emit.querySelector('cnpj')?.text.trim() ?? ''
+  if (!/^\d{14}$/.test(cnpj)) {
+    throw new Error(`CNPJ inválido no XML: "${cnpj}"`)
+  }
+  const razaoSocial = emit.querySelector('xnome')?.text.trim() ?? ''
+
+  const ender = emit.querySelector('enderemit')
+  const uf = ender?.querySelector('uf')?.text.trim() ?? ''
+  const municipio = ender?.querySelector('xmun')?.text.trim() ?? ''
+  const endereco = [
+    ender?.querySelector('xlgr')?.text.trim() ?? '',
+    ender?.querySelector('nro')?.text.trim() ?? '',
+    ender?.querySelector('xbairro')?.text.trim() ?? '',
+  ]
+    .filter((p) => p.length > 0)
+    .join(', ')
+  if (!uf || !municipio || !endereco) {
+    throw new Error('Endereço incompleto no XML')
+  }
+
+  // ── Itens (det > prod) ──────────────────────────────────────────────────────
+  const dets = inf.querySelectorAll('det')
+  if (dets.length === 0) {
+    throw new Error('Nenhum item encontrado no XML')
+  }
+  const itens: NfceItem[] = dets.map((det, i) => {
+    const prod = det.querySelector('prod')
+    if (!prod) {
+      throw new Error(`Item ${i + 1}: <prod> não encontrado no XML`)
+    }
+    const numProd = (sel: string) => Number(prod.querySelector(sel)?.text.trim())
+    return {
+      descricao: prod.querySelector('xprod')?.text.trim() ?? '',
+      codigoInterno: prod.querySelector('cprod')?.text.trim() ?? '',
+      quantidade: numProd('qcom'),
+      unidade: prod.querySelector('ucom')?.text.trim() ?? '',
+      valorUnitario: numProd('vuncom'),
+      valorTotal: numProd('vprod'),
+    }
+  })
+
+  // ── Valor total: ICMSTot/vNF (valor da nota, decimal com ponto) ─────────────
+  const valorTotal = Number(inf.querySelector('icmstot vnf')?.text.trim())
+  if (!Number.isFinite(valorTotal)) {
+    throw new Error('Valor total (vNF) não encontrado no XML')
+  }
+
+  // ── Data de emissão: ide/dhEmi já é ISO 8601 ("...T12:45:11-03:00"). ─────────
+  // Preservamos data+hora sem offset, igual ao caminho HTML.
+  const dhEmi = inf.querySelector('ide dhemi')?.text.trim() ?? ''
+  const dataEmissao = dhEmi.slice(0, 19)
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(dataEmissao)) {
+    throw new Error(`Data de emissão inválida no XML: "${dhEmi}"`)
+  }
 
   return {
     chaveAcesso,

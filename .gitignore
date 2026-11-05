@@ -17,5 +17,9 @@ node_modules
 .DS_Store
 *.log
 
+# iOS build artifacts (gerados por xcodebuild/empacotamento do .ipa)
+ios/App/build/
+ios/App/App.ipa
+
 # Superpowers SDD scratch (ledgers, briefs, reports — not part of the repo)
 .superpowers/
