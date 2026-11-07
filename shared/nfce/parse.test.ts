@@ -110,3 +110,40 @@ describe('parseNfcePage — XML da NF-e (PE)', () => {
     expect(r.dataEmissao).toBe('2026-11-05T12:45:11')
   })
 })
+
+// Paraná serve a página HTML (como SP/RJ), mas a descrição do item vem na
+// classe `txtTit2` em vez de `txtTit`. O parser precisa aceitar as duas.
+const PR_HTML = readFileSync(
+  join(import.meta.dirname, '../../spike/fixtures/41261178413325000940650250000189701987644047.html'),
+  'utf8',
+)
+
+describe('parseNfcePage — página HTML (PR)', () => {
+  it('extrai estabelecimento', () => {
+    const r = parseNfcePage(PR_HTML)
+    expect(r.estabelecimento.cnpj).toBe('78413325000940')
+    expect(r.estabelecimento.razaoSocial).toContain('SUPERMERCADO JACOMAR')
+    expect(r.estabelecimento.municipio).toContain('SAO JOSE DOS PINHAIS')
+    expect(r.estabelecimento.uf).toBe('PR')
+  })
+
+  it('extrai itens mesmo com descrição em .txtTit2', () => {
+    const r = parseNfcePage(PR_HTML)
+    expect(r.itens).toHaveLength(3)
+    expect(r.itens[0]).toMatchObject({
+      descricao: 'AGUA MINERAL OURO FI',
+      codigoInterno: '7896262500043',
+      quantidade: 1,
+      unidade: 'GR',
+      valorUnitario: 2.98,
+      valorTotal: 2.98,
+    })
+  })
+
+  it('extrai valor total, data de emissão e chave', () => {
+    const r = parseNfcePage(PR_HTML)
+    expect(r.valorTotal).toBeCloseTo(8.94)
+    expect(r.dataEmissao).toBe('2026-11-07T13:12:39')
+    expect(r.chaveAcesso).toBe('41261178413325000940650250000189701987644047')
+  })
+})

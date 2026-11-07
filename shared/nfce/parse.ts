@@ -152,14 +152,16 @@ export function parseNfcePage(html: string): NfceData {
   }
 
   const itens: NfceItem[] = itemRows.map((row, i) => {
-    const descricaoEl = row.querySelector('.txtTit')
-    if (!descricaoEl) throw new Error(`Item ${i + 1}: .txtTit não encontrado`)
+    // SP/RJ usam `.txtTit`; PR usa `.txtTit2` para a descrição do item.
+    const descricaoEl = row.querySelector('.txtTit, .txtTit2')
+    if (!descricaoEl) throw new Error(`Item ${i + 1}: .txtTit/.txtTit2 não encontrado`)
     const descricao = descricaoEl.text.trim()
 
     const codigoEl = row.querySelector('.RCod')
     if (!codigoEl) throw new Error(`Item ${i + 1}: .RCod não encontrado`)
-    // Text is "(Código: 3999 )" — extract the digits
-    const codigoMatch = codigoEl.text.match(/Código:\s*(\S+)/)
+    // "(Código: 3999 )" no SP/RJ, "(Código: 7896262500043)" no PR (sem espaço
+    // antes do `)`) — pega tudo que não for espaço nem o parêntese de fecho.
+    const codigoMatch = codigoEl.text.match(/Código:\s*([^\s)]+)/)
     if (!codigoMatch) throw new Error(`Item ${i + 1}: código não extraível`)
     const codigoInterno = codigoMatch[1]
 
